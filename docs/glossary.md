@@ -58,7 +58,19 @@ Split buses
 : A substation whose units feed two or more distinct low-side buses (column `split_buses`); its loading is also reported against its largest unit ([assembly.md](assembly.md)).
 
 Stop rule
-: The smallest number of representatives after which no larger number, up to the power-flow cap, lowers the area CV(RMSE) or the absolute peak error by more than the gain (decision K80) ([error_curve.md](error_curve.md)).
+: The smallest number of representatives after which no larger number, up to the power-flow cap, lowers the area CV(RMSE) or the absolute peak error by more than the gain (decision K80). Since decision K85 it is a report beside the number of record ([error_curve.md](error_curve.md)).
+
+Level
+: A feeder's yearly mean kW, from the EULP buildings of its own year curve, over its file load kW ([representatives.md](representatives.md)).
+
+Fitted real load
+: A feeder's file load kW times the level a linear fit gives it, the fit made on the sample feeders that have curves, on the stratum and the scaled grouping features (decision K85). A representative's real load is the yearly mean of its own curve ([representatives.md](representatives.md)).
+
+Weight by real load
+: A group's fitted real load over its representative's real load, the weight of record (setup key `representatives.weight: real_load_share`, decision K85) ([representatives.md](representatives.md)).
+
+Number of record
+: The number of representatives that get power flow: the smallest number of the order at which no group holds more than `representatives.largest_share_limit` of the area's fitted real load. The same rule at `representatives.top_up_share_limit` gives the top-up (decision K85) ([representatives.md](representatives.md)).
 
 Stratum
 : The kind of a sub-region (U or R, the last letter of its name) crossed with the Building America climate zone of the substation's county, written `<kind>|<zone>` ([texas_sample.md](texas_sample.md)).
@@ -70,7 +82,7 @@ Typical feeder
 : The feeder of a group nearest the group's centre among those the coupling can run alone ([groups.md](groups.md)).
 
 Weight
-: In the method of decision K76, the group's load kW over its representative's load kW; the representative's whole curve and power-flow results are multiplied by it as one piece ([representatives.md](representatives.md)). It is not the starting weight of a group in [groups.md](groups.md), which is a share of the stratum's customers (decision K60).
+: The number by which a representative's whole curve and power-flow results are multiplied, as one piece, to stand for its group. The weight of record is the weight by real load (decision K85); the weight of decision K76, the group's load kW over its representative's load kW, is still written for the checks that need no building run ([representatives.md](representatives.md)). It is not the starting weight of a group in [groups.md](groups.md), which is a share of the stratum's customers (decision K60).
 
 Workspace
 : The folder `data_root` of `config/local.yaml`, outside the repository. It holds the downloads and every generated file; it holds tens of GB and is never committed ([file-map.md](file-map.md)).

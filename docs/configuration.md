@@ -203,13 +203,16 @@ Each method key has its sentence beside it (`<key>_assumption`), and `extent_km_
 
 ### `representatives`
 
-The order of the representatives, their groups and their weights by load kW (decision K76); method note [representatives.md](representatives.md).
+The order of the representatives, their groups and their weights (decision K76), the weight of record by real load and the number of representatives (decision K85), commands `dxsew.frame.representatives` and `dxsew.frame.real_load`; method note [representatives.md](representatives.md).
 
 | Key | Meaning |
 |---|---|
 | `order_rules` | Rules that choose the next group to split: `ward_drop` and `load_weighted_drop` |
 | `eligible` | Feeders that can be a representative: `all` (every feeder in grouping) or `runnable_alone`; a feeder whose `load_kw` is 0 never is. With its ASSUMPTION sentence |
-| `weight` | Weight of a group: `load_kw_share`, its `load_kw` over its representative's (decision K76) |
+| `weight` | Weight of record of a group: `real_load_share`, its fitted real load over its representative's real load (decision K85), or `load_kw_share`, its `load_kw` over its representative's (decision K76). `dxsew.frame.representatives` always writes the `load_kw_share` weight for the checks that need no building run; `dxsew.frame.real_load` writes the other, and `dxsew.frame.error_curve` scores the one named here (`--weight` replaces it for one run) |
+| `real_load_terms` | Terms of the fit of a feeder's level (yearly mean kW of its curve over its `load_kw`): some of `stratum` (one indicator per stratum, no separate constant) and `features` (the scaled grouping features of `groups.features`), with its ASSUMPTION sentence |
+| `largest_share_limit` | The number of representatives of record is the smallest n of the order at which no group holds more than this share of the fitted real load, with its ASSUMPTION sentence |
+| `top_up_share_limit` | The same rule at a lower share, reported as the top-up, with its ASSUMPTION sentence |
 | `representative_choice` | Rule that picks a new group's representative, the eligible feeder nearest the group's target point: `centre` (the rule of decision K76, and the code's default when the key is absent), `load_weighted_centre` (the choice of record, decision K78) or `average_feeder` (decision K77) |
 | `max_representatives` | Largest number of representatives of the order, with its ASSUMPTION sentence |
 | `check_quantities` | Columns of the feature table whose sums the weighted representatives are checked against, with its ASSUMPTION sentence |
@@ -237,6 +240,7 @@ The sample order, the match list, the error curve of the weighted representative
 |---|---|
 | `order_rule` | Order rule whose groups and representatives are scored, one of `representatives.order_rules` |
 | `sample_per_stratum` | Sample feeders per stratum, the first of the stratum's sample order (all of them when it has fewer), with its ASSUMPTION sentence |
+| `sample_per_stratum_by_stratum` | Map from a stratum's name to its own number of sample feeders, in place of `sample_per_stratum` (decision K84), with its ASSUMPTION sentence; strata not named take `sample_per_stratum` |
 | `sample_seed` | Seed of the sample order (plus the stratum's position in the sorted list of strata) and of the bootstrap, with its ASSUMPTION sentence |
 | `stop_gain` | Gain of the stop rule, a fraction (0.01 is one percentage point), with its ASSUMPTION sentence |
 | `power_flow_cap` | Largest number of representatives the stop rule looks at, with its ASSUMPTION sentence; `--cap` replaces it for one run |

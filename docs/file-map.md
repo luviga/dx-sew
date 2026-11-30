@@ -62,7 +62,8 @@ Every tracked file of the repository and every kind of generated file, with what
 | `dxsew/frame/representatives.py` | Order of the representatives, their groups and weights by load kW, checks with no building run, head start (decision K76); the representative choice (decision K77) | see generated files |
 | `dxsew/frame/representatives_scout.py` | Scout of the representative choice, the order rule and a regulator feature (decision K77) | see generated files |
 | `dxsew/frame/sample_order.py` | Seeded random order of each stratum's feeders and the list of feeders to match (decision K80) | see generated files |
-| `dxsew/frame/error_curve.py` | Error curve of the weighted representatives on the sample, its bootstrap band and the stop rule (decision K80) | see generated files |
+| `dxsew/frame/error_curve.py` | Error curve of the weighted representatives on the sample, its bootstrap band and the stop rule (decision K80), under the weight of record (decision K85) | see generated files |
+| `dxsew/frame/real_load.py` | Fitted real load of every feeder, the weight of record by real load, the count checks under it, the number of representatives and the fit error (decision K85) | see generated files |
 | `dxsew/curves/year.py` | Year curves of the run feeders and common days | `<out>/curves_<stamp>/` |
 | `dxsew/curves/mix.py` | Baseline reproduction, mix curves and their checks for the trial | `<out>/trial_<stamp>/` |
 | `dxsew/assembly/substations.py` | Substation transformers and ratings; baseline assembly, loading, apartment bands, check set | `<out>/substation_*_<stamp>.csv`, `substations_`, `overload_counts_`, `loading_bands_`, `loading_band_summary_`, `check_set_` |
@@ -88,7 +89,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `docs/frame_procedure.md` | Frame procedure for any balancing area |
 | `docs/texas_sample.md` | Sample, trust checks, staging and coupling settings of the ERCOT setup |
 | `docs/groups.md` | Features, groups, dial, typical feeders |
-| `docs/representatives.md` | Order of the representatives, their weights by load kW, checks and head start (decision K76); the representative choice and the scout (decision K77); the choice of record (decision K78) |
+| `docs/representatives.md` | Order of the representatives, their weights by load kW, checks and head start (decision K76); the representative choice and the scout (decision K77); the choice of record (decision K78); the weight by real load and the number of representatives (decision K85) |
 | `docs/error_curve.md` | Sample order, match list, error curve, bootstrap band and stop rule (decision K80) |
 | `docs/runs.md` | Run feeders alone through the coupling |
 | `docs/coupling.md` | The coupling pin and how it is run |
@@ -101,7 +102,7 @@ Every tracked file of the repository and every kind of generated file, with what
 
 ### tests/regression/
 
-One test file per module or step, run with `uv run pytest`: `test_ba.py`, `test_config.py`, `test_coupling.py`, `test_curves.py`, `test_dss.py`, `test_features.py`, `test_fit.py`, `test_fit_target.py`, `test_frame_veto.py`, `test_geo.py`, `test_groups.py`, `test_import.py`, `test_names.py`, `test_representatives.py`, `test_representatives_scout.py`, `test_runs.py`, `test_sample.py`, `test_sample_order.py`, `test_error_curve.py`, `test_settings.py`, `test_trust.py`, `test_veto.py`, `test_batch.py`, `test_trial.py`, and `test_no_data_in_code.py`, the scan that fails if any `.py` file of `dxsew/` holds data.
+One test file per module or step, run with `uv run pytest`: `test_ba.py`, `test_config.py`, `test_coupling.py`, `test_curves.py`, `test_dss.py`, `test_features.py`, `test_fit.py`, `test_fit_target.py`, `test_frame_veto.py`, `test_geo.py`, `test_groups.py`, `test_import.py`, `test_names.py`, `test_representatives.py`, `test_representatives_scout.py`, `test_runs.py`, `test_sample.py`, `test_sample_order.py`, `test_error_curve.py`, `test_real_load.py`, `test_settings.py`, `test_trust.py`, `test_veto.py`, `test_batch.py`, `test_trial.py`, and `test_no_data_in_code.py`, the scan that fails if any `.py` file of `dxsew/` holds data.
 
 ## Generated files
 
@@ -123,11 +124,12 @@ Every name carries the UTC stamp of its run (`<stamp>`, `YYYYMMDDTHHMMSSZ`) exce
 | `<smart_ds_base>/<staging.folder>/` (staged tree, parquets, `name_map.csv`) | `stage` | the coupling |
 | `<out>/name_map_<stamp>.csv`, `staging_<stamp>.csv`, `checks_<stamp>.csv`, `left_sample_<stamp>.csv`, `parquets_shared_with_left_<stamp>.csv` | `stage` | `settings`, people |
 | `<out>/coupling_settings_<stamp>/`, `<out>/cases_<stamp>/` | `settings` | `runs.coupling` |
-| `<out>/features_<stamp>.parquet`, `missing_network_files_<stamp>.csv` | `features` | `groups`, `representatives`, `representatives_scout`, `sample_order`, `error_curve`, `cases`, `curves.year`, `fit.weights` |
+| `<out>/features_<stamp>.parquet`, `missing_network_files_<stamp>.csv` | `features` | `groups`, `representatives`, `representatives_scout`, `sample_order`, `error_curve`, `real_load`, `cases`, `curves.year`, `fit.weights` |
 | `<out>/groups_<stamp>.parquet`, `group_table_`, `explained_`, `dial_`, `small_groups_`, `typical_feeders_`, `check_set_candidates_` | `groups` | `cases`, `curves.year`, `fit.weights` (typical feeders) |
-| `<out>/representatives_steps_<stamp>.csv`, `representatives_<stamp>.parquet`, `representatives_groups_<stamp>.parquet`, `representatives_errors_<stamp>.csv`, `representatives_pin_<stamp>.csv`, `head_start_feeders_<stamp>.csv`, `head_start_summary_<stamp>.csv`, `head_start_errors_<stamp>.csv`, `representatives_assumptions_<stamp>.csv` | `representatives` | people, later jobs; `representatives_scout` (`representatives_`, `representatives_errors_` and `head_start_errors_` of the reference stamp); `sample_order` and `error_curve` (`representatives_` and `representatives_groups_`) |
-| `<out>/sample_order_<stamp>.csv`, `match_list_<stamp>.csv` | `sample_order` | people, the job that matches the feeders; `error_curve` (`--sample`) |
+| `<out>/representatives_steps_<stamp>.csv`, `representatives_<stamp>.parquet`, `representatives_groups_<stamp>.parquet`, `representatives_errors_<stamp>.csv`, `representatives_pin_<stamp>.csv`, `head_start_feeders_<stamp>.csv`, `head_start_summary_<stamp>.csv`, `head_start_errors_<stamp>.csv`, `representatives_assumptions_<stamp>.csv` | `representatives` | people, later jobs; `representatives_scout` (`representatives_`, `representatives_errors_` and `head_start_errors_` of the reference stamp); `sample_order`, `error_curve` and `real_load` (`representatives_` and `representatives_groups_`) |
+| `<out>/sample_order_<stamp>.csv`, `match_list_<stamp>.csv` | `sample_order` | people, the job that matches the feeders; `error_curve` and `real_load` (`--sample`) |
 | `<out>/error_curve_<stamp>.csv`, `error_stop_<stamp>.csv`, `error_curve_assumptions_<stamp>.csv` | `error_curve` | people |
+| `<out>/real_load_<stamp>.parquet`, `real_load_fit_<stamp>.csv`, `real_load_fit_error_<stamp>.csv`, `representatives_real_<stamp>.parquet`, `representatives_real_errors_<stamp>.csv`, `number_of_record_<stamp>.csv`, `real_load_assumptions_<stamp>.csv` | `real_load` | people, later jobs (the weights of record and the number of representatives) |
 | `<out>/scout_representatives_<stamp>.parquet`, `scout_errors_<stamp>.csv`, `scout_steps_<stamp>.csv`, `scout_head_start_<stamp>.csv`, `scout_repick_<stamp>.csv`, `scout_assumptions_<stamp>.csv` | `representatives_scout` | people |
 | `<smart_ds_base>/<runs.staging_folder>/`, `<smart_ds_base>/<runs.alone_folder>/` | `cases` | the coupling |
 | `<out>/staging_runs_<stamp>.csv`, `checks_runs_`, `name_map_runs_`, `runs_`, `dry_run_runs_<stamp>.txt` | `cases` | people |

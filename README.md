@@ -24,6 +24,10 @@ The circuit weights are fitted to ERCOT's observed 2018 hourly demand from EIA-9
 
 Every feeder of the ERCOT frame is described by features read from its circuit text files, the feeders of each stratum are grouped with one nested Ward tree, and each group gets a typical feeder and a starting weight. Feeders the coupling cannot run at its pin are flagged and never chosen. Run it with `uv run python -m dxsew.frame.features` and then `uv run python -m dxsew.frame.groups`. The method, settings and output files are in [docs/groups.md](docs/groups.md).
 
+## Representatives
+
+Each group of feeders has one real feeder as its representative, picked from the circuit files alone, nearest the load-weighted centre of its group, in the order of `ward_drop`, earlier ones kept. Its weight of record is the group's fitted real load over the representative's real load, the yearly mean of its curve (decision K85). The number of representatives that get power flow is the smallest number at which no representative stands for more than a set share of the area's fitted real load (`representatives.largest_share_limit`). Three rules hold: no curve is divided by a number of customers or built from an average of feeders, so the shape of a group's load always comes from one real feeder with its own buildings; no curve that enters power flow is multiplied by anything, and the weight multiplies a representative's whole curve and its results afterwards, as one piece; and nothing in the selection of the representatives is random. The method is in [docs/representatives.md](docs/representatives.md) and [docs/error_curve.md](docs/error_curve.md).
+
 ## Commands
 
 | Step | Command | Method note |
@@ -39,6 +43,7 @@ Every feeder of the ERCOT frame is described by features read from its circuit t
 | Scout of the representative choice | `uv run python -m dxsew.frame.representatives_scout --stamp <stamp> --features-stamp <stamp> --reference-stamp <stamp>` | [representatives.md](docs/representatives.md) |
 | Sample order and match list | `uv run python -m dxsew.frame.sample_order --stamp <stamp> --features-stamp <stamp> --representatives-stamp <stamp>` | [error_curve.md](docs/error_curve.md) |
 | Error curve and stop rule | `uv run python -m dxsew.frame.error_curve --stamp <stamp> --features-stamp <stamp> --representatives-stamp <stamp> --curves <feeder_curves.parquet> --sample <csv>` | [error_curve.md](docs/error_curve.md) |
+| Real load, weights of record and number of representatives | `uv run python -m dxsew.frame.real_load --stamp <stamp> --features-stamp <stamp> --representatives-stamp <stamp> --curves <feeder_curves.parquet> --sample <csv>` | [representatives.md](docs/representatives.md) |
 | Substation ratings and assembly | `uv run python -m dxsew.assembly.substations ratings`, `uv run python -m dxsew.assembly.substations assemble` | [assembly.md](docs/assembly.md) |
 | Run feeders | `uv run python -m dxsew.runs.cases` | [runs.md](docs/runs.md) |
 | One coupling case | `uv run python -m dxsew.runs.coupling` | [coupling.md](docs/coupling.md) |
