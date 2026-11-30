@@ -1,4 +1,4 @@
-"""Order of the representatives, their groups and their weights by load kW (decision K76).
+"""Order of the representatives, their groups and their weights by load kW for the checks (decisions K76 and K85).
 
 Run from the repository::
 
@@ -42,8 +42,13 @@ Reads ``<data_root>/<output_folder>/features_<features stamp>.parquet``
    the other child takes the next free number of its stratum and the
    eligible feeder nearest its own target point. No representative is ever
    dropped.
-5. The weight of a group is its ``load_kw`` over its representative's
-   ``load_kw`` (``weight: load_kw_share``).
+5. The weight written here is the group's ``load_kw`` over its
+   representative's ``load_kw`` (decision K76), the weight of the checks
+   that need no building run. The weight of record is set by
+   ``representatives.weight``: under ``real_load_share`` (decision K85) it is
+   the group's fitted real load over its representative's real load, which
+   needs the year curves and is written by ``dxsew.frame.real_load``; under
+   ``load_kw_share`` it is the weight written here.
 6. ``explained`` at a step: 1 minus the sum over every group of every stratum
    of the within-group sum of squares, over the sum over the strata of each
    stratum's total sum of squares, on the scaled features;
@@ -88,7 +93,7 @@ from dxsew.frame.sample import write_csv, write_parquet
 
 ORDER_RULES = ("ward_drop", "load_weighted_drop")
 ELIGIBLE_RULES = ("all", "runnable_alone")
-WEIGHT_RULES = ("load_kw_share",)
+WEIGHT_RULES = ("load_kw_share", "real_load_share")
 HEAD_START_WEIGHTS = ("load_kw", "customers")
 HEAD_START_RULE = "ward_drop"
 REPRESENTATIVE_CHOICES = ("centre", "load_weighted_centre", "average_feeder")

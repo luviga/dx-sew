@@ -557,9 +557,29 @@ representatives:
   # runnable_alone. A feeder whose load_kw is 0 never is.
   eligible: "all"
   eligible_assumption: "ASSUMPTION: the coupling at its v1.0.0 tag runs every frame feeder alone, so any feeder can be a representative; the column runnable_at_pin marks those the pinned commit cannot run."
-  # Weight of a group: its load_kw over its representative's load_kw
-  # (decision K76).
-  weight: "load_kw_share"
+  # Weight of record of a group (decision K85): real_load_share, the group's
+  # fitted real load over its representative's real load, the yearly mean of
+  # the representative's curve (dxsew.frame.real_load). It multiplies the
+  # representative's whole curve and its power-flow results afterwards, as
+  # one piece; no curve that enters power flow is multiplied. The other value,
+  # load_kw_share, is the group's load_kw over its representative's load_kw
+  # (decision K76); dxsew.frame.representatives always writes that weight for
+  # the checks that need no building run.
+  weight: "real_load_share"
+  # Terms of the fit of a feeder's level (yearly mean kW of its curve over its
+  # load_kw) on the sample feeders: stratum (one indicator per stratum, so no
+  # separate constant) and features (the scaled grouping features of
+  # groups.features). The fit is ordinary least squares.
+  real_load_terms: ["stratum", "features"]
+  real_load_terms_assumption: "ASSUMPTION: A feeder's real load is its file load kW times a level that a linear fit gives it. The fit is made on the sample feeders that have real buildings, on the stratum and the grouping features. The file kilowatts of two feeders can stand for different real loads, so they do not measure size by themselves."
+  # Number of representatives of record: the smallest n of the order at which
+  # no group holds more than this share of the fitted real load of the area
+  # (decision K85).
+  largest_share_limit: 0.33
+  largest_share_limit_assumption: "ASSUMPTION: No single representative should stand for more than about a third of the area's real load, so that one power-flow result does not decide most of the area's answer. The number of representatives is the smallest that meets this."
+  # The same rule at a lower share, reported as the top-up.
+  top_up_share_limit: 0.25
+  top_up_share_limit_assumption: "ASSUMPTION: A limit of a quarter gives the next step of the order; it is reported as the top-up that more runs would buy."
   # Rule that picks a new group's representative (decision K77): the eligible
   # feeder nearest a target point of the group, the group's centre (centre),
   # its load-weighted centre (load_weighted_centre) or its average feeder
@@ -633,6 +653,11 @@ error_curve:
   # order (all of them when a stratum has fewer).
   sample_per_stratum: 50
   sample_per_stratum_assumption: "ASSUMPTION: 50 feeders per stratum, drawn at random, measure the error of the weighted representatives well enough to read a gain of one percentage point; the bootstrap band of every run shows whether that holds."
+  # Strata, by name, that take another number of sample feeders than
+  # sample_per_stratum (decision K84). The rest take sample_per_stratum.
+  sample_per_stratum_by_stratum:
+    "U|Hot-Humid": 200
+  sample_per_stratum_by_stratum_assumption: "ASSUMPTION: U|Hot-Humid takes 200 sample feeders, the first 200 of its order, because it holds 81.2 % of the area's load and, with 50 feeders, the two halves of its sample disagreed by 20 % in their own level; a larger sample there measures the fit of the real load and the error curve where most of the load is."
   # Seed of the sample order; a stratum's order is drawn with this seed plus
   # the stratum's position in the sorted list of strata. The bootstrap is
   # seeded from it too.

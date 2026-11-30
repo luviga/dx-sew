@@ -21,8 +21,9 @@ and ``error_curve`` of the setup. Method note: docs/error_curve.md.
    n = ``representatives.max_representatives`` (or the last step, when the
    order stops before it), by ``since_n`` then name, role ``candidate``;
    then, per stratum in name order, the first ``error_curve.sample_per_stratum``
-   feeders of the sample order (all of them when the stratum has fewer), role
-   ``sample``. A feeder in both lists appears once, where it first appears,
+   feeders of the sample order, or the number that
+   ``error_curve.sample_per_stratum_by_stratum`` gives that stratum (all of
+   them when the stratum has fewer), role ``sample``. A feeder in both lists appears once, where it first appears,
    with role ``both``.
 
 Writes, under ``<data_root>/<output_folder>/``: ``sample_order_<stamp>.csv``
@@ -61,6 +62,8 @@ def check_block(block: dict, representatives_block: dict) -> None:
         )
     if int(block["sample_per_stratum"]) < 1 or int(block["bootstrap_draws"]) < 1:
         raise ValueError("sample_per_stratum and bootstrap_draws must be at least 1")
+    if any(int(count) < 1 for count in (block.get("sample_per_stratum_by_stratum") or {}).values()):
+        raise ValueError("every number of sample_per_stratum_by_stratum must be at least 1")
     if int(block["power_flow_cap"]) < 1:
         raise ValueError("power_flow_cap must be at least 1")
     low, high = (float(value) for value in block["band"])
@@ -102,9 +105,14 @@ def sample_order(feeders: pd.DataFrame, seed: int) -> pd.DataFrame:
     return table[columns]
 
 
-def first_of_order(order: pd.DataFrame, per_stratum: int) -> pd.DataFrame:
-    """The first ``per_stratum`` feeders of each stratum's order (all of them when it has fewer)."""
-    return order[order["rank"] <= int(per_stratum)].reset_index(drop=True)
+def first_of_order(order: pd.DataFrame, per_stratum: int, by_stratum: dict | None = None) -> pd.DataFrame:
+    """The first ``per_stratum`` feeders of each stratum's order (all of them when it has fewer).
+
+    ``by_stratum`` gives some strata, by name, another number than ``per_stratum``.
+    """
+    counts = {str(name): int(count) for name, count in (by_stratum or {}).items()}
+    limit = order["stratum"].astype(str).map(counts).fillna(int(per_stratum)).to_numpy()
+    return order[order["rank"].to_numpy() <= limit].reset_index(drop=True)
 
 
 def candidates(table: pd.DataFrame, rule: str, n: int) -> pd.DataFrame:
@@ -182,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     for column in ("load_kw", "customers", "runnable_alone"):
         feeders[column] = own.loc[feeders["feeder"], column].to_numpy()
     order = sample_order(feeders, int(block["sample_seed"]))
-    sample = first_of_order(order, int(block["sample_per_stratum"]))
+    sample = first_of_order(order, int(block["sample_per_stratum"]), block.get("sample_per_stratum_by_stratum"))
     chosen = candidates(table, rule, int(representatives_block["max_representatives"]))
     runnable = own["runnable_alone"].astype(bool)
     matches = match_list(chosen, sample, runnable)

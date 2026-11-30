@@ -1,8 +1,16 @@
-# Representatives, their order and their weights by load kW
+# Representatives, their order, their weights and their number
 
-On 22 November 2026 the maintainer decided the method of dx-sew (decision K76). Feeders are grouped by a nested tree on the nine features read from circuit files ([groups.md](groups.md)). Each group has one real feeder as its representative. A representative stands for its group with one weight, the group's load kW over its own load kW, and its whole curve and its power-flow results are later multiplied by that weight as one piece. Representatives are added one at a time and earlier ones are kept. No curve per customer is used anywhere.
+On 22 November 2026 the maintainer decided the method of dx-sew (decision K76). Feeders are grouped by a nested tree on the nine features read from circuit files ([groups.md](groups.md)). Each group has one real feeder as its representative. A representative stands for its group with one weight, and its whole curve and its power-flow results are later multiplied by that weight as one piece. Representatives are added one at a time and earlier ones are kept. No curve per customer is used anywhere.
 
-`dxsew.frame.representatives` builds the first part, which needs no coupling run: the order in which representatives are added, the representative and weight of every group at every step, and three checks that need no new building run. Later jobs put EULP buildings on the representatives and on a random sample of feeders and read the error of the method there. This module does not draw that sample and does not choose how many representatives are run; [error_curve.md](error_curve.md) does (decision K80).
+On 29 November 2026 the maintainer fixed the weight of record and the number of representatives (decision K85). The representatives stay as they are picked: from the circuit files alone, nearest the load-weighted centre of their group, in the order of `ward_drop`, earlier ones kept. A group's weight of record is its fitted real load over its representative's real load ([below](#the-weight-by-real-load-and-the-number-of-representatives)); until then it was the group's load kW over its representative's load kW (decision K76). The number of representatives of record is the smallest number at which no representative stands for more than a set share of the area's fitted real load.
+
+Three rules of the method hold everywhere:
+
+- No curve is ever divided by a number of customers, and no curve is built from an average of feeders. The shape of a group's load always comes from one real feeder with its own buildings.
+- No curve that enters power flow is multiplied by anything (decision K74). The weight multiplies a representative's whole curve and its results afterwards, as one piece.
+- Nothing in the selection of the representatives is random. Only the sample that measures their error is drawn at random.
+
+`dxsew.frame.representatives` builds the first part, which needs no coupling run: the order in which representatives are added, the representative and the load kW weight of every group at every step, and three checks that need no new building run. `dxsew.frame.real_load` adds the weight of record and the number of representatives once the representatives and a random sample of feeders have EULP year curves. [error_curve.md](error_curve.md) draws that sample and reads the error of the method there (decision K80).
 
 The customer weights, the dial and the assembly of decision K60 ([groups.md](groups.md), [assembly.md](assembly.md)) are unchanged and stay until a later job.
 
@@ -68,11 +76,39 @@ Outputs under `<data_root>/<output_folder>/`, each with the columns `rule`, `cho
 
 ## The weight
 
-The weight of a group is the group's `load_kw` over its representative's `load_kw` (`weight: load_kw_share`, decision K76). Its whole curve and its power-flow results are later multiplied by this one number. The weights times the representatives' `load_kw` add up to each stratum's `load_kw`.
+The weight written by `dxsew.frame.representatives` is the group's `load_kw` over its representative's `load_kw` (decision K76). The weights times the representatives' `load_kw` add up to each stratum's `load_kw`. It is the weight of the checks that need no building run, because it needs no curve. The weight of record is set by `representatives.weight`: under `real_load_share` (decision K85, the setup's value) it is the weight by real load of the next section, written by `dxsew.frame.real_load`; under `load_kw_share` it is the weight written here. Either way a representative's whole curve and its power-flow results are later multiplied by its weight as one piece.
 
 At every step and for every group the module writes the group's `feeders`, `customers`, `load_kw`, `load_share` (its `load_kw` over that of every feeder in grouping), the representative and its `load_kw`, the `weight`, the `distance` from the representative to the group's target point, the nearest eligible feeder to the target point and its distance, `runnable_at_pin` (the representative's `runnable_alone`, [groups.md](groups.md)) and `since_n`, the step at which this representative was added.
 
 At every step and for the balancing area: `explained`, 1 minus the sum over every group of every stratum of the within-group sum of squares, over the sum over the strata of each stratum's total sum of squares, on the scaled features; and `explained_load_weighted`, the same with feeders weighted by `load_kw`, each sum around its load-weighted centre. Both are 0 at the first step, where the strata are the groups.
+
+## The weight by real load and the number of representatives
+
+The file load kW of two feeders can stand for different real loads: the EULP buildings matched to a feeder's loads draw, over a year, a share of its file kW that varies from feeder to feeder. So file kW alone does not measure a feeder's size. Decision K85 measures it by a fitted real load.
+
+```
+uv run python -m dxsew.frame.real_load --stamp <stamp> --features-stamp <features stamp> --representatives-stamp <stamp> --curves <feeder_curves.parquet> --sample <match_list csv> [--setup <id>]
+```
+
+It reads the features and the representatives of the stamps given, the long table of year curves (`feeder`, `timestamp`, `kw`) and the sample CSV of [error_curve.md](error_curve.md) (rows of role `sample` or `both`, with their `rank`).
+
+1. Level. For a feeder with a year curve, its level is the yearly mean of its curve, in kW, over its `load_kw`. A representative's real load is the yearly mean of its curve.
+2. Fit. The level of the sample feeders that are in grouping and have a curve is fitted by ordinary least squares on the terms of `representatives.real_load_terms`: `stratum`, one indicator per stratum (so there is no separate constant), and `features`, the scaled grouping features of `groups.features`, scaled over the frame exactly as `prepare` scales them for the order. R squared is taken about the mean of the levels fitted.
+3. Fitted real load. Every feeder in grouping gets a predicted level from the fit, and its fitted real load is that level times its `load_kw`. The run stops, and writes nothing, when any predicted level is zero or negative.
+4. Weight by real load. For each rule, every step n up to the last at which every representative has a curve, and every group: the group's fitted real load (the sum over its members), its representative's real load, the weight (the first over the second, `weight: real_load_share`) and the group's share of the fitted real load of all feeders in grouping. The weights times the representatives' real loads add up to that total at every n; the run checks it within `gate_weight_tolerance`.
+5. Count checks. The checks of `check_quantities` above, with the weight by real load.
+6. Number of record. For each rule, the smallest n at which the largest share of any group is at or below `representatives.largest_share_limit`. The same rule at `representatives.top_up_share_limit` gives the top-up, the next number of runs worth buying. The representatives of record are those of rule `error_curve.order_rule` at that n.
+7. Fit error. Per stratum, over the feeders read, the sum of `load_kw` times the predicted level over the sum of `load_kw` times the level, minus 1; the area figure weights the strata by their share of `load_kw`, as the error curve does. It is read three ways: the fit of record read on every sample feeder, the fit made on the sample feeders of odd rank and read on those of even rank, and the reverse. Under the weight by real load the area's error of yearly energy in the error curve equals the fit error of record at every n, because each sample feeder's estimate then has its fitted real load as its yearly mean.
+
+No curve is scaled or written. Outputs, under `<data_root>/<output_folder>/`:
+
+- `real_load_<stamp>.parquet`: per feeder in grouping, `feeder`, `stratum`, `load_kw`, `in_fit`, `sample_rank`, `real_kw` (yearly mean of its curve, when it has one), `level`, `predicted_level`, `fitted_real_kw`.
+- `real_load_fit_<stamp>.csv`: per fit (`all`, the fit of record, and `odd_ranks` and `even_ranks`, the halves) and term: `coefficient`, `feeders`, `r_squared`.
+- `real_load_fit_error_<stamp>.csv`: `fit`, `read_on`, `scope` (the area's name or the stratum), `feeders`, `error_energy`.
+- `representatives_real_<stamp>.parquet`: per rule, n and group, the columns of `representatives_<stamp>.parquet` that describe the group and its representative, with `fitted_real_kw`, `representative_real_kw`, `weight` (by real load) and `real_share`.
+- `representatives_real_errors_<stamp>.csv`: the count checks under the weight by real load, columns as `representatives_errors_<stamp>.csv`.
+- `number_of_record_<stamp>.csv`: per rule and limit: `limit_key`, `limit`, `n`, `largest_share`, the `stratum`, `group` and `representative` of the largest group, and `last_n_with_curves`.
+- `real_load_assumptions_<stamp>.csv`: every ASSUMPTION sentence of the blocks `groups`, `representatives` and `error_curve`, word for word.
 
 ## Checks that need no building run
 
@@ -106,7 +142,10 @@ All in the block `representatives` of `config/setups/ercot_2018.yaml`.
 |---|---|---|
 | `order_rules` | `ward_drop`, `load_weighted_drop` | the two rules of the order above |
 | `eligible` | `all` | ASSUMPTION: the coupling at its v1.0.0 tag runs every frame feeder alone, so any feeder can be a representative; the column runnable_at_pin marks those the pinned commit cannot run. Values: `all` (every feeder in grouping) or `runnable_alone` |
-| `weight` | `load_kw_share` | decision K76 |
+| `weight` | `real_load_share` | the weight of record, decision K85; `load_kw_share` is the weight of decision K76, which `dxsew.frame.representatives` always writes for the checks |
+| `real_load_terms` | `stratum`, `features` | ASSUMPTION: A feeder's real load is its file load kW times a level that a linear fit gives it. The fit is made on the sample feeders that have real buildings, on the stratum and the grouping features. The file kilowatts of two feeders can stand for different real loads, so they do not measure size by themselves. |
+| `largest_share_limit` | 0.33 | ASSUMPTION: No single representative should stand for more than about a third of the area's real load, so that one power-flow result does not decide most of the area's answer. The number of representatives is the smallest that meets this. |
+| `top_up_share_limit` | 0.25 | ASSUMPTION: A limit of a quarter gives the next step of the order; it is reported as the top-up that more runs would buy. |
 | `representative_choice` | `load_weighted_centre` | the choice of record (decision K78); `centre` (the rule of decision K76) and `average_feeder` are the other values (decision K77) |
 | `max_representatives` | 300 | ASSUMPTION: 300 representatives are more than one machine can run in the time of the study, so the order is written far enough to see where more runs stop paying. |
 | `check_quantities` | `customers`, `res_customers`, `com_customers`, `loads`, `line_km`, `service_transformers`, `service_kva`, `regulators` | ASSUMPTION: these are the columns of the feature table that add up over feeders and that the weighted representatives should reproduce. |
@@ -145,7 +184,9 @@ The scout's six files are listed under [The scout command](#the-scout-command).
 - A kept representative can sit far from its group's centre after several splits: it was the nearest eligible feeder to the centre of an ancestor group, and the column `nearest_feeder` shows the feeder that would be chosen now.
 - The tree is unweighted while the weights are by load kW: `load_weighted_drop` changes only the order of the splits, never the groups a node can split into.
 - The head start is not a random sample: its feeders were chosen as group centres, so its errors are a first look and not the error of the method.
-- The weight scales a whole curve by load kW; a group whose feeders differ in load shape from its representative carries that difference into the estimate.
+- The weight scales a whole curve by one number; a group whose feeders differ in load shape from its representative carries that difference into the estimate.
+- The fitted real load is only as good as the fit: the area's error of yearly energy under the weight by real load is the fit's own error, the same at every number of representatives, and more representatives do not lower it. A larger sample or other terms of the fit can.
+- The number of record looks at shares of the fitted real load, not at the error curve; the stop rule of [error_curve.md](error_curve.md) is reported beside it.
 - A group whose feeders all have `load_kw` 0 (or, with `eligible: runnable_alone`, none runnable) has no representative and no weight, and its feeders count in no estimate.
 - The representative choice acts only when a group is formed. A kept representative was chosen for an ancestor group, so after several splits it can be far from its own group's target point under any choice; `scout_repick_<stamp>.csv` counts such groups and shows what a fresh pick would give, and nothing uses it.
 - The average feeder is a row built from sums; the representative is the real feeder nearest that row on the scaled log features, so its own `load_kw` need not be near the group's mean `load_kw`, and the weights need not add to the number of feeders.
