@@ -24,13 +24,18 @@ docs/error_curve.md.
 2. For each stratum s and step n, over the sample feeders S_s of s that are
    in grouping and have a curve: ``true`` is the sum of their own curves;
    ``estimate`` is the sum over f in S_s of the curve of f's group
-   representative at step n times f's ``load_kw`` over that
-   representative's ``load_kw``. Both are scored with
-   ``representatives.curve_errors``.
+   representative at step n times f's size over that representative's
+   size. Both are scored with ``representatives.curve_errors``. The sizes
+   follow ``representatives.weight`` (or ``--weight``). Under
+   ``real_load_share``, the weight of record (decision K85), f's size is its
+   fitted real load and the representative's size is its real load, the
+   yearly mean of its curve, both from ``dxsew.frame.real_load`` with the
+   fit made on the sample given. Under ``load_kw_share`` (decision K76) both
+   sizes are ``load_kw``.
 3. Area figure of ``cv_rmse``, ``error_of_peak`` and ``error_energy``: the
    strata's values averaged with weights equal to each stratum's share of
    the ``load_kw`` of the group rows (over the strata that have sample
-   feeders). No curve is scaled to build it.
+   feeders), under either weight. No curve is scaled to build it.
 4. Bootstrap: ``error_curve.bootstrap_draws`` resamples, each drawing the
    sample feeders of each stratum with replacement, as many as the stratum
    has; the draws are made up front from ``numpy.random.default_rng(error_curve.sample_seed)``,
@@ -54,7 +59,9 @@ Writes, under ``<data_root>/<output_folder>/``: ``error_curve_<stamp>.csv``
 ``error_curve_<texts key>_<stamp>.csv``: ``block``, ``key`` and ``sentence``
 of every key of the blocks ``representatives`` and ``error_curve`` that ends
 in the note suffix (``names.texts_key`` and ``names.note_suffix`` of
-``config/runtime.yaml``).
+``config/runtime.yaml``). The stop table is a report: the number of
+representatives of record is set by the largest share of the fitted real load
+(``dxsew.frame.real_load``, decision K85).
 """
 
 from __future__ import annotations
@@ -69,7 +76,9 @@ import pandas as pd
 
 from dxsew import config
 from dxsew.config import Paths, load_local, load_runtime, load_sample_settings
+from dxsew.frame import real_load
 from dxsew.frame.representatives import (
+    WEIGHT_RULES,
     assumption_table,
     curve_errors,
     curve_matrix,
@@ -343,6 +352,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cap", type=int, default=None, help="cap of the stop rule; default error_curve.power_flow_cap")
     parser.add_argument("--on-curves", action="store_true",
                         help="groups of the method on the feeders with curves alone (module note, step 1)")
+    parser.add_argument("--weight", choices=WEIGHT_RULES, default=None,
+                        help="weight of the estimate; default representatives.weight (module note, step 2)")
     config.add_setup_argument(parser)
     args = parser.parse_args(argv)
     config.use_setup(args.setup)
@@ -368,8 +379,15 @@ def main(argv: list[str] | None = None) -> int:
             parser.error("--representatives-stamp is needed unless --on-curves is given")
         table = pd.read_parquet(out / f"representatives_{args.representatives_stamp}.parquet")
         labels = pd.read_parquet(out / f"representatives_groups_{args.representatives_stamp}.parquet")
-    assigned = assignments(labels, table, rule, sample)
+    weight = args.weight or representatives_block["weight"]
     load = features.set_index("feeder")["load_kw"].astype("float64")
+    if weight == real_load.REAL_WEIGHT:
+        found = real_load.fitted(features, settings, names, matrix, sample)
+        load = found["fitted_real_kw"]
+        table = real_load.real_sizes(table, found["levels"])
+        print(f"fit of the real load: {len(found['fit']['feeders'])} sample feeders, R squared "
+              f"{found['fit']['r_squared']:.6f}, fitted real load {float(load.sum()):.3f} kW")
+    assigned = assignments(labels, table, rule, sample)
     built = build_curve(assigned, load, names, matrix, stratum_shares(table, rule), block,
                         int(representatives_block["max_representatives"]), int(runtime["bootstrap_block"]))
     end = built["end"]
@@ -380,7 +398,7 @@ def main(argv: list[str] | None = None) -> int:
 
     counts = built["counts"]
     in_grouping = assigned["feeder"].nunique()
-    print(f"rule {rule}, choice {representatives_block['representative_choice']}, groups "
+    print(f"rule {rule}, weight {weight}, choice {representatives_block['representative_choice']}, groups "
           f"{'on the feeders with curves' if args.on_curves else args.representatives_stamp}, hours per step {hours}")
     print(f"sample feeders given {len(sample)}, not in grouping {len(sample) - in_grouping}, "
           f"without a curve {counts['without_curve']} {counts['without_curve_by_stratum']}, strata {counts['strata']}")
