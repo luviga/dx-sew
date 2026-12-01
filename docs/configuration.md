@@ -126,6 +126,24 @@ Each method key has its sentence beside it (`<key>_assumption`), and `extent_km_
 | `serial_through_phase` | Last phase of the serial part of a batch: up to it every case runs one call at a time, case by case, because phase 5a is the only phase that downloads building files and writes each under its final name (problem log P7) |
 | `pipeline_override` | `pipeline_config.yaml` of the runs (the ResStock release of the weather year and the days simulated per circuit, `horizon_days`) |
 
+### `weather_injection`
+
+Event releases, the building files of one named weather event, command `dxsew.runs.weather`; method note [weather.md](weather.md). The name rules follow the coupling at its pin, and each key has the permalink of the line it follows beside it in the setup.
+
+| Key | Meaning |
+|---|---|
+| `settings` | Settings of the weather package without the event: `window`, `placement`, `temperature_source`, `gap_fill` (package README, "Settings") |
+| `release_name` | Name of an event release, from `{release}` (the base release) and `{event}` |
+| `current_releases` | The coupling's current release of each sector, as OEDI year folder and release name; its folders carry no release in their names |
+| `release_year` | OEDI year folder of a release whose settings name none |
+| `metadata_folder` | Metadata folder of each sector under `eulp_metadata_root`, from `{state}` and `{suffix}` |
+| `download_folder` | Download folder of each sector under the coupling's parquet root, from `{date}`, `{state}` and `{suffix}` |
+| `suffix` | Ending of both folder names for a release other than the current one, from `{year}` and `{release}` |
+| `res_upgrade_meta_file` | Metadata file of one upgrade of the homes in `weather_res_upgrade_meta_dir`, from `{state}` and `{upgrade}` |
+| `county_weather_file` | County weather file of the businesses in `weather_county_weather_dir`, from `{county}` and `{year}` (the setup's `year`) |
+| `pool_assumption` | ASSUMPTION sentence: the forests of the package are trained on every building file of the download folder at once |
+| `upgrades_assumption` | ASSUMPTION sentence: every upgrade the coupling downloads is injected |
+
 ### `curves`
 
 | Key | Meaning |
@@ -295,7 +313,17 @@ The sample order, the match list, the error curve of the weighted representative
 | `eulp_metadata_root` | Root of the EULP building metadata |
 | `coupling_repo` | Clone of the coupling at its pin |
 | `coupling_python` | Interpreter that runs the coupling |
+| `weather_repo` | Clone of eulp-weather-events at the commit of `config/weather_pin.yaml` |
+| `weather_python` | Interpreter with the package installed from that clone |
+| `weather_noaa_dirs` | Folders of NOAA Global Hourly files, each as `<year>/<station>.csv` |
+| `weather_county_weather_dir` | Folder of the NREL county weather files of the businesses |
+| `weather_res_meta`, `weather_com_meta` | Baseline metadata files of the homes and of the businesses, the ones in the base metadata folders |
+| `weather_res_upgrade_meta_dir` | Folder of the homes' metadata files of the upgrades other than 0 |
 
 ## `config/sources.yaml` and `config/coupling_pin.yaml`
 
 `sources.yaml` lists each downloaded URL under a key (`url`, `found_on`, `found_via`, `documentation`, `retrieved`). `coupling_pin.yaml` holds `repository` and `commit` of the coupling; see [coupling.md](coupling.md).
+
+## `config/weather_pin.yaml`
+
+`repository` and `commit` of the weather package eulp-weather-events, checked before and after every injection; see [weather.md](weather.md).
