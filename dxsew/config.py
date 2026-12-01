@@ -56,6 +56,8 @@ SETUP_KEYS = {
                "max_frame_customer_share", "dial_choice", "starting_weight", "gate_zero_tolerance",
                "gate_weight_sum_tolerance", "download_max_gb", "download_min_free_gb"},
     "runs": {"staging_folder", "alone_folder", "parallel", "serial_through_phase", "pipeline_override"},
+    "weather_injection": {"settings", "release_name", "current_releases", "release_year", "metadata_folder",
+                          "download_folder", "suffix", "res_upgrade_meta_file", "county_weather_file"},
     "curves": {"recipe_file", "peak_days_file", "seasons", "coupling_start", "check_rel_tolerance", "top_end_uses",
                "timestamp_source", "timestamp_convention", "mix_days_folder", "circuit_days_file",
                "circuit_weights_file", "mix_group_lists", "results_folder", "aggregate_file", "circuit_summary_file",
