@@ -76,6 +76,8 @@ SETUP_KEYS = {
     "representatives_scout": {"choices", "feature_sets", "average_feeder", "head_start_weight"},
     "error_curve": {"order_rule", "sample_per_stratum", "sample_per_stratum_by_stratum", "sample_seed", "stop_gain",
                     "power_flow_cap", "report_gains", "bootstrap_draws", "band"},
+    "adoption": {"source", "no_heat_pump_group", "heat_pump_groups", "seed_keys", "seed", "levels"},
+    "strategies": {"source", "cases"},
 }
 # Blocks that also hold the texts a run fills (runtime.yaml names.texts_key).
 BLOCKS_WITH_TEXTS = ("fit_target", "fit")

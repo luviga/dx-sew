@@ -680,3 +680,91 @@ error_curve:
   bootstrap_draws_assumption: "ASSUMPTION: 1,000 resamples of the sample feeders within each stratum give a stable band."
   band: [0.05, 0.95]
   band_assumption: "ASSUMPTION: the band runs from the 5th to the 95th percentile of the resampled errors."
+
+adoption:
+  # Adoption levels of the three mixes of a pass, the same under every
+  # strategy (decision K91). Method note: docs/strategies.md. The mix names
+  # are those of the coupling's example mixes file, which is the source of
+  # every level and seed below:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/0_experimental_design/mixes_fixed.yaml
+  source: "https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/0_experimental_design/mixes_fixed.yaml"
+  levels_assumption: "ASSUMPTION: the three adoption levels are those of the three example mixes of dss-eulp-coupling v1.0.0: homes with a car 10, 20 and 30 %, buildings with a heat pump 0, 50 and 80 %, solar and batteries each on 5, 10 and 15 % of homes and of commercial loads. They span from little electrification to a stressed case and are no forecast."
+  # Heating groups of the coupling (README, phase 5d): the group of a building
+  # without a heat pump, and the two heat pump groups, dm (a heat pump that
+  # keeps its fuel backup) and un (a heat pump with electric backup). A
+  # strategy names the one group that takes every building with a heat pump.
+  no_heat_pump_group: "baseline"
+  heat_pump_groups: ["dm", "un"]
+  # Keys of a mix that hold a seed, and the seed of the example mixes.
+  seed_keys: ["heating_seed", "ev_seed", "pv_seed", "storage_seed"]
+  seed: 555
+  # Per mix: the share of buildings with a heat pump (dm + un of the example
+  # mix) and the keys copied into the mix as they are.
+  levels:
+    baseline:
+      heat_pump_share: 0.0
+      ev_perc: 0.10
+      ev_lvl2_perc: 0.80
+      pv_res_perc: 0.05
+      pv_com_perc: 0.05
+      storage_res_perc: 0.05
+      storage_com_perc: 0.05
+    mixed:
+      heat_pump_share: 0.50
+      ev_perc: 0.20
+      ev_lvl2_perc: 0.80
+      pv_res_perc: 0.10
+      pv_com_perc: 0.10
+      storage_res_perc: 0.10
+      storage_com_perc: 0.10
+    stress:
+      heat_pump_share: 0.80
+      ev_perc: 0.30
+      ev_lvl2_perc: 0.90
+      pv_res_perc: 0.15
+      pv_com_perc: 0.15
+      storage_res_perc: 0.15
+      storage_com_perc: 0.15
+
+strategies:
+  # The strategies compared in cost (decisions K89, K91). A pass is the set of
+  # representatives run under one strategy. Method note: docs/strategies.md.
+  # The settings below are the only ones that differ between passes; every
+  # other setting of a pass comes from the base settings folder given to
+  # dxsew.runs.strategy. Their meaning in the coupling:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/pipeline_config.yaml
+  # (ev_control, der_sizing.storage_view) and
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/README.md
+  # (sections "Settings from a caller", "EV control", "PV and storage").
+  source: "https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/pipeline_config.yaml"
+  # Per strategy:
+  #   heat_pump_group: heating group of every building with a heat pump;
+  #   ev_controlled_share: ev_split.controlled of every mix (the rest is
+  #     uncontrolled);
+  #   ev_control: how the controlled cars charge;
+  #   storage_view: der_sizing.storage_view, the curve a battery's schedule is
+  #     computed on.
+  cases:
+    reinforce:
+      heat_pump_group: "un"
+      ev_controlled_share: 0.20
+      ev_control: "uncontrolled"
+      storage_view: "building"
+      strategy_assumption: "ASSUMPTION: under Reinforce no device follows a grid plan: cars charge when they arrive, heat pumps use electric backup, and each battery follows a schedule computed on the load of its own building."
+    flex_expected:
+      heat_pump_group: "un"
+      # Matsuda-Dunn, Hale, Estreich, Lavin and Konar-Steenberg, Bounding the
+      # costs of electric vehicle managed charging: supply curves for scenarios
+      # from 2025 to 2050, Scientific Data 13, 651 (2026),
+      # https://doi.org/10.1038/s41597-026-07008-6
+      ev_controlled_share: 0.20
+      ev_controlled_share_source: "https://doi.org/10.1038/s41597-026-07008-6"
+      ev_control: "valley_fill_feeder"
+      storage_view: "building"
+      strategy_assumption: "ASSUMPTION: under Flex at expected take-up 20 % of the cars charge under a managed plan that fills the valleys of the feeder's load, and every other device runs as under Reinforce. 20 % is the middle participation level of the managed charging cost curve of Matsuda-Dunn et al. (2026), which gives costs at 10, 20 and 30 %."
+    flex_limit:
+      heat_pump_group: "dm"
+      ev_controlled_share: 1.00
+      ev_control: "valley_fill_feeder"
+      storage_view: "feeder"
+      strategy_assumption: "ASSUMPTION: under Flex at its limit every car charges under a managed plan, every building with a heat pump keeps its fuel backup, and every battery follows a daily schedule computed on the feeder's load. It is the technical upper bound of what managing these devices avoids."
