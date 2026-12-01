@@ -248,6 +248,32 @@ The sample order, the match list, the error curve of the weighted representative
 | `bootstrap_draws` | Resamples of the sample feeders within each stratum, with its ASSUMPTION sentence |
 | `band` | Low and high fractions of the bootstrap band, with its ASSUMPTION sentence |
 
+### `adoption`
+
+The adoption levels of the mixes of a pass, the same under every strategy (decision K91), command `dxsew.runs.strategy`, method note [strategies.md](strategies.md).
+
+| Key | Meaning |
+|---|---|
+| `source` | Permalink of the coupling's example mixes file, the source of every level and seed; `levels_assumption` is the sentence of the levels |
+| `no_heat_pump_group` | Heating group of a building without a heat pump |
+| `heat_pump_groups` | The heating groups of a building with a heat pump; a strategy names one of them |
+| `seed_keys`, `seed` | Keys of a mix that hold a seed, and the seed each takes |
+| `levels` | One entry per mix, keyed by the mix name: `heat_pump_share` (share of buildings with a heat pump) and the keys copied into the mix as they are (`ev_perc`, `ev_lvl2_perc`, `pv_res_perc`, `pv_com_perc`, `storage_res_perc`, `storage_com_perc`) |
+
+### `strategies`
+
+The strategies compared in cost (decisions K89 and K91), command `dxsew.runs.strategy`, method note [strategies.md](strategies.md).
+
+| Key | Meaning |
+|---|---|
+| `source` | Permalink of the coupling's `pipeline_config.yaml`, which defines `ev_control` and `der_sizing.storage_view` |
+| `cases` | One entry per strategy, keyed by its name |
+| `cases.<name>.heat_pump_group` | Heating group of every building with a heat pump, one of `adoption.heat_pump_groups` |
+| `cases.<name>.ev_controlled_share` | `ev_split.controlled` of every mix; the rest of the cars is uncontrolled. `ev_controlled_share_source` names the source of a share where it has one |
+| `cases.<name>.ev_control` | `ev_control` of `pipeline_config.yaml`: how the controlled cars charge |
+| `cases.<name>.storage_view` | `der_sizing.storage_view` of `pipeline_config.yaml`: the curve a battery's schedule is computed on |
+| `cases.<name>.strategy_assumption` | The sentence of the strategy |
+
 ## `config/areas.yaml`
 
 `areas`: a list of areas, each with `name` (in output file names), `states` (postal codes), `rto` (column of the RTO group of the EIA-861 utility data file), `ba_code` (balancing authority code on the EIA-861 sales rows), `ba_prefix` (start of the area's polygon names on the map) and `veto_ignore_marks`.

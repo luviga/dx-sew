@@ -47,6 +47,7 @@ Each group of feeders has one real feeder as its representative, picked from the
 | Substation ratings and assembly | `uv run python -m dxsew.assembly.substations ratings`, `uv run python -m dxsew.assembly.substations assemble` | [assembly.md](docs/assembly.md) |
 | Run feeders | `uv run python -m dxsew.runs.cases` | [runs.md](docs/runs.md) |
 | One coupling case | `uv run python -m dxsew.runs.coupling` | [coupling.md](docs/coupling.md) |
+| Settings of a pass under one strategy | `uv run python -m dxsew.runs.strategy --strategy <name> --base-settings <folder> --runs-root <folder> --out <folder>` | [strategies.md](docs/strategies.md) |
 | Year curves and days | `uv run python -m dxsew.curves.year` | [curves.md](docs/curves.md) |
 | Fit target | `uv run python -m dxsew.fit.target` | [fit_target.md](docs/fit_target.md) |
 | Fit and sector factors | `uv run python -m dxsew.fit.weights` | [fit.md](docs/fit.md) |

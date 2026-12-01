@@ -76,6 +76,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `dxsew/runs/trial.py` | Settings folders and cases of the trial, one set per pass; dry runs | `<out>/coupling_settings_trial_<pass>_<stamp>/`, `<out>/cases_trial_<pass>_<stamp>/`, `<out>/trial_cases_<stamp>.csv` |
 | `dxsew/runs/batch.py` | Batches of coupling calls under schedule C | `<out>/batch_<name>_<stamp>.csv`, `batch_<name>_<stamp>_machine.csv`, per-call logs |
 | `dxsew/runs/results.py` | Feeder results of the trial's power flows | `<out>/trial_feeders_<stamp>.csv` |
+| `dxsew/runs/strategy.py` | Settings folder and mixes file of one strategy | `<folder given>/settings_<strategy>/`, `mixes_<strategy>.yaml`, `strategy_<strategy>.json` |
 | `dxsew/frame/__init__.py`, `dxsew/curves/__init__.py`, `dxsew/fit/__init__.py`, `dxsew/runs/__init__.py`, `dxsew/assembly/__init__.py` | Package markers | |
 
 ### docs/
@@ -95,6 +96,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `docs/coupling.md` | The coupling pin and how it is run |
 | `docs/curves.md` | Year curves and common days |
 | `docs/trial.md` | The power-flow trial: cases, passes, settings, schedule C, batch table |
+| `docs/strategies.md` | Adoption levels, strategies and the settings of a pass (decisions K89 and K91) |
 | `docs/assembly.md` | Substation ratings, baseline assembly, loading, apartment bands, check set |
 | `docs/fit_target.md` | Fit target |
 | `docs/fit.md` | Fit of the weights and sector factors |
@@ -102,7 +104,7 @@ Every tracked file of the repository and every kind of generated file, with what
 
 ### tests/regression/
 
-One test file per module or step, run with `uv run pytest`: `test_ba.py`, `test_config.py`, `test_coupling.py`, `test_curves.py`, `test_dss.py`, `test_features.py`, `test_fit.py`, `test_fit_target.py`, `test_frame_veto.py`, `test_geo.py`, `test_groups.py`, `test_import.py`, `test_names.py`, `test_representatives.py`, `test_representatives_scout.py`, `test_runs.py`, `test_sample.py`, `test_sample_order.py`, `test_error_curve.py`, `test_real_load.py`, `test_settings.py`, `test_trust.py`, `test_veto.py`, `test_batch.py`, `test_trial.py`, and `test_no_data_in_code.py`, the scan that fails if any `.py` file of `dxsew/` holds data.
+One test file per module or step, run with `uv run pytest`: `test_ba.py`, `test_config.py`, `test_coupling.py`, `test_curves.py`, `test_dss.py`, `test_features.py`, `test_fit.py`, `test_fit_target.py`, `test_frame_veto.py`, `test_geo.py`, `test_groups.py`, `test_import.py`, `test_names.py`, `test_representatives.py`, `test_representatives_scout.py`, `test_runs.py`, `test_sample.py`, `test_sample_order.py`, `test_error_curve.py`, `test_real_load.py`, `test_settings.py`, `test_trust.py`, `test_veto.py`, `test_batch.py`, `test_trial.py`, `test_strategy.py`, and `test_no_data_in_code.py`, the scan that fails if any `.py` file of `dxsew/` holds data.
 
 ## Generated files
 
@@ -140,6 +142,7 @@ Every name carries the UTC stamp of its run (`<stamp>`, `YYYYMMDDTHHMMSSZ`) exce
 | `<out>/batch_<name>_<stamp>.csv`, `batch_<name>_<stamp>_machine.csv` | `runs.batch` | `runs.results`, people |
 | `<out>/trial_<stamp>/curves_repro.csv`, `baseline_curves.parquet`, `mix_curves.parquet`, `mix_checks.csv`, `mix_days.csv` | `curves.mix` | `assembly.substations` (check set), people |
 | `<out>/trial_feeders_<stamp>.csv` | `runs.results` | `assembly.substations` (context only), people |
+| `<folder given>/settings_<strategy>/`, `mixes_<strategy>.yaml`, `strategy_<strategy>.json` | `runs.strategy` | `runs.batch`, the coupling, people |
 | `<out>/substation_transformers_<stamp>.csv`, `substation_ratings_`, `substation_rating_counts_` | `assembly.substations ratings` | `assembly.substations assemble`, people |
 | `<data_root>/census/<tract boundary zip>` | `assembly.substations assemble` | `assembly.substations assemble` |
 | `<out>/substations_<stamp>.csv`, `overload_counts_`, `loading_bands_`, `loading_band_summary_`, `check_set_` | `assembly.substations assemble` | people |
