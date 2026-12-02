@@ -20,6 +20,8 @@ For each case and season the command reads the workspace `<runs_root>/<case>/<se
 
 A case-season whose batch recorded a failed call gets one row with its failing phase in the circuits and quantities tables, unless the repeat table took it to the last phase. A workspace that cannot be read gets one row with a note.
 
+A call that fails because of the machine, and not because of the feeder or the model, for instance a file path longer than the operating system accepts, is run again with the same code, settings and seeds (decision K94). Both batch tables are kept, that of the pass and that of the run again, and the circuits table marks the cases taken from the run again in its column `repeated`.
+
 ## Tables
 
 All file names end in `_<pass>_<stamp>.csv`.

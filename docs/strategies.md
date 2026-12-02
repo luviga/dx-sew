@@ -33,7 +33,7 @@ The setup block `strategies.cases` holds one entry per strategy. Four settings d
 | The curve a battery's schedule is computed on (`storage_view`) | `building` | `building` | `feeder` |
 
 - `reinforce`: no device follows a grid plan. The controlled group exists but its cars keep their own sessions, because `ev_control` is `uncontrolled`.
-- `flex_expected`: the controlled group, the same cars as under `reinforce`, fills the valleys of the feeder's load. The share is the middle participation level of the managed charging cost curve named by `ev_controlled_share_source`.
+- `flex_expected`: the controlled group, the same cars as under `reinforce`, fills the valleys of the feeder's load. The share is the enrolment of the worked example of the managed charging supply curves named by `ev_controlled_share_source`, whose data file prices every enrolment from 1 % to 61 % of eligible vehicles (`strategy_assumption`).
 - `flex_limit`: every car is in the controlled group, every heat pump keeps its fuel backup, and every battery follows a schedule computed on the feeder's load.
 
 Each entry carries its sentence in `strategy_assumption`. The coupling keeps at least one car in each of the two groups of a circuit that has two or more cars, so under a controlled share of 1 one car per circuit stays uncontrolled; a report of a pass counts them. The coupling has no setting that switches a battery's schedule off, so under `reinforce` a battery still follows a schedule, computed on the load of its own building.

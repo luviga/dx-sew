@@ -333,7 +333,7 @@ The costs of what a pass builds (decisions K87 to K92), commands `dxsew.costs.pr
 | `programmes.<kind>.source`, `data_source`, `dollar_year` | Source of the cost, its data file and its dollar year, with the sentences of the kind |
 | `programme_timing_assumption`, `scaling_assumption` | Sentences of the count of managed devices over the years and of the feeders that are not representatives |
 | `reference_strategy` | Strategy the Flex strategies are compared with |
-| `report_without` | Representatives whose term is left out of the scope `without` |
+| `report_without` | Representatives whose term is left out of the scope `without`, with `report_without_assumption`; the customers of the area and the peaks of the scope `without` leave out their feeders too |
 | `sum_tolerance` | Relative tolerance of the check of the two sums of the area wires cost, with its sentence |
 
 ## `config/areas.yaml`
