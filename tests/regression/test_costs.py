@@ -286,22 +286,33 @@ def test_a_representative_takes_the_larger_season_and_its_managed_devices(rule):
 
 
 def _tables(rule, settings):
-    shares = pd.DataFrame([{"subregion": "A", "substation": "s1", "representative": "f1", "feeders": 2, "ratio": 6.0},
-                           {"subregion": "A", "substation": "s2", "representative": "f1", "feeders": 1, "ratio": 4.0},
-                           {"subregion": "A", "substation": "s2", "representative": "f2", "feeders": 3, "ratio": 4.0}])
+    shares = pd.DataFrame([{"subregion": "A", "substation": "s1", "representative": "f1", "feeders": 2, "ratio": 6.0,
+                            "customers": 20},
+                           {"subregion": "A", "substation": "s2", "representative": "f1", "feeders": 1, "ratio": 4.0,
+                            "customers": 10},
+                           {"subregion": "A", "substation": "s2", "representative": "f2", "feeders": 3, "ratio": 4.0,
+                            "customers": 30}])
+    # peaks of the area in kW: flex_expected as reinforce (no relief), flex_limit lower at the area and
+    # higher as a sum of own peaks (a negative relief)
+    peaks = {"reinforce": (1000.0, 1200.0, 900.0, 1100.0), "flex_expected": (1000.0, 1200.0, 900.0, 1100.0),
+             "flex_limit": (800.0, 1300.0, 800.0, 1150.0)}
     check = pd.DataFrame([{"mix": "stress", "subregion": "A", "substation": "s1", "feeders": 2, "checked": True,
                            "unit_kva": 14000.0, "units_added": 1, "units_added_without": 0},
                           {"mix": "stress", "subregion": "A", "substation": "s2", "feeders": 4, "checked": True,
                            "unit_kva": 28000.0, "units_added": 0, "units_added_without": 0}])
     local = {**rule, "report_without": ["f2"]}
-    representatives, substations = [], []
+    representatives, substations, found = [], [], []
     for strategy, scale in (("reinforce", 1.0), ("flex_expected", 0.9), ("flex_limit", 0.5)):
         priced, circuits, quantities = _pass(strategy, scale)
         mine = tables.representative_costs(strategy, priced, circuits, quantities, WEIGHTS, local)
         representatives.append(mine)
         substations.append(tables.substation_costs(strategy, mine, shares, check, local, config.load_units()))
+        gates = pd.DataFrame([dict(zip(["area_peak_kw", "own_peaks_sum_kw", "area_peak_kw_without",
+                                        "own_peaks_sum_kw_without"], peaks[strategy]), mix="stress")])
+        found.append(tables.area_peaks(strategy, gates))
     representatives, substations = pd.concat(representatives), pd.concat(substations)
-    base = tables.area_base(representatives, substations, local)
+    base = tables.area_base(representatives, substations, local, tables.area_customers(shares, local["report_without"]),
+                            pd.concat(found, ignore_index=True))
     area = tables.area_table(base, local)
     return local, substations, base, area
 
@@ -361,7 +372,7 @@ def test_the_break_even_payment_of_each_flex_strategy(rule, settings):
     devices = (10.0 * 3 + 4.0 * 1) + (10.0 * 5 + 4.0 * 5)
     assert row["managed_devices"] == devices
     assert row["break_even_payment"] == pytest.approx(avoided_wires / (devices * present_value.ramp_factor(0.07, 20)))
-    assert row["programme_cost_per_cars_year"] == 141.10 and pd.isna(row["programme_cost_per_homes_year"])
+    assert row["programme_cost_per_cars_year"] == 440.92 and pd.isna(row["programme_cost_per_homes_year"])
     expected = table[(table["strategy"] == "flex_expected") & (table["scope"] == "all") & (table["envelope"] == 1.0)
                      & (table["discount_rate"] == 0.07)].iloc[0]
     assert expected["managed_homes"] == 0.0 and expected["programme_cost_per_cars_year"] == 111.95
@@ -378,3 +389,78 @@ def test_the_sentences_table_holds_every_sentence_of_the_cost_blocks_word_for_wo
     for key in ("dollar_year", "envelope", "line", "transformer", "regulator", "substation_unit", "rebalance",
                 "seasons", "timing", "discount_rate", "programme_timing", "scaling"):
         assert f"costs.{key}_assumption" in table.index
+
+
+# ---------------------------------------------------------------- customers and peak relief
+def test_cost_per_customer_is_empty_without_customers():
+    assert tables.per_customer(100.0, 4.0) == 25.0
+    assert tables.per_customer(0.0, 4.0) == 0.0
+    assert tables.per_customer(100.0, 0.0) is None and tables.per_customer(100.0, -4.0) is None
+    assert tables.per_customer(100.0, None) is None and tables.per_customer(100.0, float("nan")) is None
+
+
+def test_peak_relief_and_the_value_per_kw_of_relief_with_zero_and_negative_relief():
+    assert tables.peak_relief(1000.0, 800.0) == 200.0
+    assert tables.peak_relief(1000.0, 1000.0) == 0.0
+    assert tables.peak_relief(1000.0, 1100.0) == -100.0
+    assert tables.peak_relief(None, 800.0) is None and tables.peak_relief(1000.0, float("nan")) is None
+    assert tables.per_kw_of_relief(600.0, 200.0) == 3.0
+    assert tables.per_kw_of_relief(600.0, 0.0) is None and tables.per_kw_of_relief(600.0, -100.0) is None
+    assert tables.per_kw_of_relief(0.0, 200.0) is None and tables.per_kw_of_relief(-600.0, 200.0) is None
+    assert tables.per_kw_of_relief(600.0, None) is None
+
+
+def test_area_customers_leave_out_the_feeders_of_a_representative():
+    shares = pd.DataFrame({"substation": ["s1", "s2", "s2"], "representative": ["f1", "f1", "f2"],
+                           "customers": [20, 10, 30]})
+    assert tables.area_customers(shares, ["f2"]) == {"all": 60.0, "without": 30.0}
+    assert tables.area_customers(shares, []) == {"all": 60.0, "without": 60.0}
+    assert tables.area_customers(shares.drop(columns="customers"), ["f2"]) == {"all": None, "without": None}
+
+
+def test_area_peaks_take_both_scopes_of_the_gates_table():
+    gates = pd.DataFrame([{"mix": "stress", "area_peak_kw": 10.0, "own_peaks_sum_kw": 12.0,
+                           "area_peak_kw_without": 9.0, "own_peaks_sum_kw_without": 11.0}])
+    peaks = tables.area_peaks("reinforce", gates).set_index("scope")
+    assert peaks.loc["all", "area_peak_kw"] == 10.0 and peaks.loc["without", "own_peaks_sum_kw"] == 11.0
+    assert (peaks["strategy"] == "reinforce").all() and (peaks["mix"] == "stress").all()
+
+
+def test_the_area_table_gives_the_cost_per_customer_and_the_peaks_in_both_scopes(rule, settings):
+    local, substations, base, area = _tables(rule, settings)
+    pick = area[(area["strategy"] == "reinforce") & (area["timing"] == "even") & (area["discount_rate"] == 0.07)
+                & (area["envelope"] == 1.0)].set_index("scope")
+    assert pick.loc["all", "area_customers"] == 60.0 and pick.loc["without", "area_customers"] == 30.0
+    for scope in ("all", "without"):
+        row = pick.loc[scope]
+        assert row["cost_per_customer"] == pytest.approx(
+            (row["wires_cost"] + row["substation_units_cost"]) / row["area_customers"])
+        assert row["pv_cost_per_customer"] == pytest.approx(
+            (row["pv_wires"] + row["pv_substation_units"]) / row["area_customers"])
+    assert pick.loc["all", "cost_per_customer"] == pytest.approx((10.0 * 300.0 + 4.0 * 50.0 + 4685000 * 14 / 28) / 60.0)
+    assert pick.loc["without", "cost_per_customer"] == pytest.approx(10.0 * 300.0 / 30.0)
+    assert pick.loc["all", "area_peak_kw"] == 1000.0 and pick.loc["without", "own_peaks_sum_kw"] == 1100.0
+    customers = area.groupby("scope")["area_customers"].nunique()
+    assert (customers == 1).all()
+
+
+def test_the_breakeven_table_gives_the_peak_relief_and_leaves_zero_and_negative_relief_empty(rule, settings):
+    local, _, base, area = _tables(rule, settings)
+    table = tables.breakeven_table(area, local)
+    pick = table[(table["envelope"] == 1.0) & (table["discount_rate"] == 0.07)].set_index(["strategy", "scope"])
+    limit = pick.loc[("flex_limit", "all")]
+    assert limit["area_peak_relief_kw"] == 200.0 and limit["own_peaks_relief_kw"] == -100.0
+    assert limit["pv_avoided_per_kw_area_relief"] == pytest.approx(limit["pv_avoided"] / 200.0)
+    assert pd.isna(limit["pv_avoided_per_kw_own_peaks_relief"])
+    assert pick.loc[("flex_limit", "without"), "area_peak_relief_kw"] == 100.0
+    expected = pick.loc[("flex_expected", "all")]
+    assert expected["area_peak_relief_kw"] == 0.0 and expected["own_peaks_relief_kw"] == 0.0
+    assert pd.isna(expected["pv_avoided_per_kw_area_relief"]) and pd.isna(expected["pv_avoided_per_kw_own_peaks_relief"])
+
+
+def test_the_sentences_table_holds_the_sentence_of_the_representatives_left_out(settings):
+    table = tables.sentences(settings).set_index("key")["sentence"]
+    assert table["costs.report_without_assumption"] == settings["costs"]["report_without_assumption"]
+    assert table["costs.report_without_assumption"].startswith("ASSUMPTION: two representatives are left out")
+    assert len(settings["costs"]["report_without"]) == 2
+    assert settings["costs"]["programmes"]["cars"]["cost_per_device_year"]["flex_limit"] == 440.92

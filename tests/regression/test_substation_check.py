@@ -122,3 +122,43 @@ def test_the_setup_holds_the_two_percentages_of_the_coupling():
     rule = config.load_setup()["substation_check"]
     assert rule["substation_limit_percent"] == 100 and rule["sizing_percent"] == 75
     assert rule["curves_assumption"].startswith("ASSUMPTION: every feeder of a group follows")
+
+
+FEATURES = pd.DataFrame({"feeder": ["s1--a", "s1--b", "s2--c", "s2--d", "s3--e"],
+                         "customers": [10, 20, 30, 40, 50]})
+
+
+def test_substation_ratios_sum_the_customers_of_the_frame_per_substation_and_representative(ratios):
+    shares = check.substation_ratios(check.attach_customers(ratios, FEATURES), RATINGS)
+    shares = shares.set_index(["substation", "representative"])
+    assert shares.loc[("s1", "s1--a"), "customers"] == 30 and shares.loc[("s2", "s1--a"), "customers"] == 30
+    assert shares.loc[("s2", "s3--e"), "customers"] == 40 and shares.loc[("s3", "s3--e"), "customers"] == 50
+    assert shares["customers"].sum() == FEATURES["customers"].sum()
+    assert "customers" not in check.substation_ratios(ratios, RATINGS)
+
+
+def test_a_feeder_without_a_row_of_features_stops(ratios):
+    with pytest.raises(ValueError):
+        check.attach_customers(ratios, FEATURES[FEATURES["feeder"] != "s2--d"])
+
+
+def test_the_two_peaks_of_the_area_with_and_without_a_representative(ratios):
+    shares = check.substation_ratios(ratios, RATINGS)
+    table, gate = check.check_mix(curves(), shares, RATINGS, REPRESENTATIVES, RULE, ["s3--e"], ["summer", "winter"],
+                                  100)
+    # sum of the curves by step: summer 1830 and 2460, winter 1800 and 1290 kW
+    assert gate["area_peak_kw"] == pytest.approx(2460.0)
+    assert gate["area_peak_kw"] == pytest.approx(gate["sum_of_substation_kw_at_peak"])
+    # own peaks: s1 1200 kW (summer 2), s2 1240 kW (summer 2), s3 400 kW (winter 1), s4 nothing
+    assert gate["own_peaks_sum_kw"] == pytest.approx(1200.0 + 1240.0 + 400.0)
+    assert gate["own_peaks_sum_kw"] == pytest.approx(table["peak_kw"].sum())
+    # without s3--e: s1 and s2 each 3 x a, s3 nothing
+    assert gate["area_peak_kw_without"] == pytest.approx(6.0 * 400.0)
+    assert gate["own_peaks_sum_kw_without"] == pytest.approx(1200.0 + 1200.0)
+    assert gate["own_peaks_sum_kw_without"] == pytest.approx(table["peak_kw_without"].sum())
+
+
+def test_area_peaks_of_curves_given_by_hand():
+    kw = np.array([[1.0, 5.0, 2.0], [4.0, 1.0, 2.0]])
+    assert check.area_peaks(kw, np.array([5.0, 4.0])) == {"area_peak_kw": 6.0, "own_peaks_sum_kw": 9.0}
+    assert check.area_peaks(kw, np.array([5.0, 4.0]), "_without")["area_peak_kw_without"] == 6.0

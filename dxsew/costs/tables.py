@@ -9,8 +9,10 @@ Run from the repository::
 Each ``--strategy`` names a strategy of the setup and the pass that ran it. The
 command reads, in ``--tables`` (default ``<data_root>/<output_folder>``), the
 tables of each pass (``pass_items_``, ``pass_circuits_`` and ``pass_quantities_<pass>_<stamp>.csv``
-of ``dxsew.runs.collect``), its substation check (``substation_check_<pass>_<stamp>.csv``)
-and ``substation_ratios_<stamp>.csv`` (``dxsew.assembly.substation_check``), and
+of ``dxsew.runs.collect``), its substation check (``substation_check_<pass>_<stamp>.csv``
+and, when it is there, ``substation_check_gates_<pass>_<stamp>.csv`` for the two
+peaks of the area) and ``substation_ratios_<stamp>.csv`` (``dxsew.assembly.substation_check``;
+its column ``customers``, when it is there, gives the customers of the area), and
 writes, in ``--out`` (default the same folder):
 
 - ``costs_items_<stamp>.csv``: every item of every pass with its price row, its
@@ -21,10 +23,12 @@ writes, in ``--out`` (default the same folder):
 - ``costs_substations_<stamp>.csv``: per strategy, mix and substation the wires
   cost of its feeders, the transformer units added and their cost;
 - ``costs_area_<stamp>.csv``: per strategy, mix, scope, envelope end, timing and
-  discount rate the present values and the weighted customers outside the band;
+  discount rate the present values, the weighted customers outside the band,
+  the customers of the area, the cost per customer and the two peaks of the area;
 - ``breakeven_<stamp>.csv``: per Flex strategy, mix, scope, envelope end and
   discount rate the present value avoided against the reference strategy, the
-  managed devices and the break-even payment;
+  managed devices, the break-even payment, the peak relief both ways and the
+  present value avoided per kW of each relief;
 - ``costs_checks_<stamp>.csv``: the checks of the sums;
 - ``costs_<texts key>_<stamp>.csv`` (the texts key of ``config/runtime.yaml``): every
   sentence of the setup blocks the costs rest on, word for word.
@@ -55,6 +59,7 @@ SCOPES = (ALL, WITHOUT)
 UNDER, ABOVE = "last_voltage_low_over", "last_voltage_high_over"
 KEYS = ["subregion", "substation"]
 SENTENCE_BLOCKS = ("adoption", "strategies", "passes", "substation_check", "costs")
+PEAKS = ("area_peak_kw", "own_peaks_sum_kw")
 
 
 def _season_wide(table: pd.DataFrame, value: str, name: str, seasons: list[str]) -> pd.DataFrame:
@@ -136,13 +141,66 @@ def substation_costs(strategy: str, representatives: pd.DataFrame, shares: pd.Da
     return out
 
 
-def area_base(representatives: pd.DataFrame, substations: pd.DataFrame, rule: dict) -> pd.DataFrame:
+def area_customers(shares: pd.DataFrame, without) -> dict:
+    """Customers of the area per scope, from the ratios table of the substation check.
+
+    The customers of a scope are the sum of the frame's customers over the feeders in grouping;
+    the scope ``without`` leaves out the feeders whose representative is in ``without``. Both are
+    empty when the ratios table has no column ``customers``.
+    """
+    if "customers" not in shares:
+        return {ALL: None, WITHOUT: None}
+    kept = ~shares["representative"].isin(set(without))
+    return {ALL: float(shares["customers"].sum()), WITHOUT: float(shares.loc[kept, "customers"].sum())}
+
+
+def area_peaks(strategy: str, gates: pd.DataFrame) -> pd.DataFrame:
+    """Per mix and scope of one pass: the two peaks of the area in kW, from the gates table of its substation check."""
+    rows = []
+    for item in gates.to_dict("records"):
+        for scope, suffix in ((ALL, ""), (WITHOUT, f"_{WITHOUT}")):
+            rows.append({"strategy": strategy, "mix": item["mix"], "scope": scope,
+                         **{name: item.get(f"{name}{suffix}") for name in PEAKS}})
+    return pd.DataFrame(rows, columns=["strategy", "mix", "scope", *PEAKS])
+
+
+def _missing(value) -> bool:
+    return value is None or bool(pd.isna(value))
+
+
+def per_customer(cost, customers):
+    """A cost over the customers of the area; empty when the customers are missing, zero or below."""
+    if _missing(cost) or _missing(customers) or customers <= 0:
+        return None
+    return cost / customers
+
+
+def per_kw_of_relief(avoided, relief):
+    """The present value avoided over a peak relief in kW; empty when either is missing, zero or below."""
+    if _missing(avoided) or _missing(relief) or relief <= 0 or avoided <= 0:
+        return None
+    return avoided / relief
+
+
+def peak_relief(reference, value):
+    """The peak of the reference strategy less that of a Flex strategy, in kW; empty when either is missing."""
+    if _missing(reference) or _missing(value):
+        return None
+    return float(reference - value)
+
+
+def area_base(representatives: pd.DataFrame, substations: pd.DataFrame, rule: dict, customers: dict | None = None,
+              peaks: pd.DataFrame | None = None) -> pd.DataFrame:
     """Per strategy, mix and scope: the undiscounted area sums at envelope end 1.
 
     Area sums over the representatives are sums of value times weight; the scope ``without`` leaves
-    out the representatives of ``costs.report_without``.
+    out the representatives of ``costs.report_without``. ``customers`` (per scope, of
+    ``area_customers``) and ``peaks`` (of ``area_peaks``) are carried as they are; missing ones stay empty.
     """
     without = set(rule["report_without"])
+    customers = customers or {}
+    found = (peaks.set_index(["strategy", "mix", "scope"]) if peaks is not None and len(peaks)
+             else pd.DataFrame(columns=list(PEAKS)))
     rows = []
     for (strategy, mix), part in representatives.groupby(["strategy", "mix"], sort=False):
         units = substations[(substations["strategy"] == strategy) & (substations["mix"] == mix)]
@@ -159,6 +217,10 @@ def area_base(representatives: pd.DataFrame, substations: pd.DataFrame, rule: di
                    "items_without_price": float(mine["items_without_price"].sum())}
             for kind in rule["programmes"]:
                 row[f"managed_{kind}"] = float((mine[f"managed_{kind}"] * mine["weight"]).sum())
+            row["area_customers"] = customers.get(scope)
+            for name in PEAKS:
+                value = found.loc[(strategy, mix, scope), name] if (strategy, mix, scope) in found.index else None
+                row[name] = None if _missing(value) else float(value)
             rows.append(row)
     return pd.DataFrame(rows)
 
@@ -202,6 +264,13 @@ def area_table(base: pd.DataFrame, rule: dict) -> pd.DataFrame:
                     row.update({"pv_total": total, "pv_total_upper": upper, "total_leaves_out": ";".join(left_out),
                                 "substation_units": item["substation_units"],
                                 "customers_under": item["customers_under"], "customers_above": item["customers_above"]})
+                    customers = item.get("area_customers")
+                    row.update({"area_customers": customers,
+                                "cost_per_customer": per_customer(
+                                    row["wires_cost"] + row["substation_units_cost"], customers),
+                                "pv_cost_per_customer": per_customer(
+                                    row["pv_wires"] + row["pv_substation_units"], customers)})
+                    row.update({name: item.get(name) for name in PEAKS})
                     rows.append(row)
     return pd.DataFrame(rows)
 
@@ -232,6 +301,10 @@ def breakeven_table(area: pd.DataFrame, rule: dict) -> pd.DataFrame:
             devices += item[f"managed_{kind}"]
         row["managed_devices"] = devices
         row["break_even_payment"] = present_value.break_even(row["pv_avoided"], devices, item["discount_rate"], years)
+        for name, relief in (("area_peak_kw", "area_peak_relief_kw"), ("own_peaks_sum_kw", "own_peaks_relief_kw")):
+            row[relief] = peak_relief(ref.get(name), item.get(name))
+        row["pv_avoided_per_kw_area_relief"] = per_kw_of_relief(row["pv_avoided"], row["area_peak_relief_kw"])
+        row["pv_avoided_per_kw_own_peaks_relief"] = per_kw_of_relief(row["pv_avoided"], row["own_peaks_relief_kw"])
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -291,7 +364,7 @@ def run(strategies: dict[str, str], folder: Path, stamp: str, weights: pd.Series
     rule, units = settings["costs"], load_units()
     prices = price_module.read_prices(price_module.price_path(settings), rule["prices"])
     shares = pd.read_csv(folder / f"substation_ratios_{stamp}.csv")
-    items, representatives, substations = [], [], []
+    items, representatives, substations, peaks = [], [], [], []
     for strategy, name in strategies.items():
         raw = pd.read_csv(folder / f"pass_items_{name}_{stamp}.csv")
         priced = items_module.price_items(raw, prices, rule)
@@ -303,10 +376,15 @@ def run(strategies: dict[str, str], folder: Path, stamp: str, weights: pd.Series
         items.append(priced)
         representatives.append(mine)
         substations.append(substation_costs(strategy, mine, shares, check, rule, units))
+        gates = folder / f"substation_check_gates_{name}_{stamp}.csv"
+        if gates.exists():
+            peaks.append(area_peaks(strategy, pd.read_csv(gates)))
     tables = {"costs_items": pd.concat(items, ignore_index=True),
               "costs_representatives": pd.concat(representatives, ignore_index=True),
               "costs_substations": pd.concat(substations, ignore_index=True)}
-    base = area_base(tables["costs_representatives"], tables["costs_substations"], rule)
+    base = area_base(tables["costs_representatives"], tables["costs_substations"], rule,
+                     area_customers(shares, rule["report_without"]),
+                     pd.concat(peaks, ignore_index=True) if peaks else None)
     tables["costs_area"] = area_table(base, rule)
     tables["breakeven"] = breakeven_table(tables["costs_area"], rule)
     tables["costs_checks"] = checks_table(base, tables["costs_area"], rule)

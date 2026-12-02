@@ -5,7 +5,7 @@ Run from the repository::
     uv run python -m dxsew.assembly.substation_check --stamp <stamp> --name <pass> --curves <pass_curves csv> \\
         --ratings <substation_ratings csv> --real-load <real_load parquet> \\
         --representatives <representatives_real parquet> --groups <representatives_groups parquet> \\
-        [--out <folder>] [--setup <id>]
+        [--features <features parquet>] [--out <folder>] [--setup <id>]
 
 The substation transformer is in no solved circuit of a pass, so its loading is
 checked here, on every substation of the frame, from the feeder-head curves of
@@ -29,11 +29,16 @@ the representatives (``pass_curves_<pass>_<stamp>.csv`` of ``dxsew.runs.collect`
 Every figure is computed twice: with every representative, and without the
 representatives of ``costs.report_without`` (their feeders add nothing).
 
+Per mix and scope it also gives two peaks of the area in kW: the largest value
+over the steps of the sum of every substation's kW curve, and the sum over the
+substations of each one's kW at its own peak.
+
 Writes ``substation_check_<pass>_<stamp>.csv`` (one row per mix and substation),
-``substation_ratios_<stamp>.csv`` (per substation and representative: feeders
-and the sum of their ratios) and ``substation_check_gates_<pass>_<stamp>.csv``
-(the checks of the ratios and of the summed curves). docs/substation_check.md
-describes the columns.
+``substation_ratios_<stamp>.csv`` (per substation and representative: feeders,
+the sum of their ratios and, with ``--features``, the sum of their customers of
+the frame) and ``substation_check_gates_<pass>_<stamp>.csv`` (the checks of the
+ratios and of the summed curves, and the two peaks of the area).
+docs/substation_check.md describes the columns.
 """
 
 from __future__ import annotations
@@ -85,14 +90,28 @@ def feeder_ratios(groups: pd.DataFrame, representatives: pd.DataFrame, real_load
     return table
 
 
+def attach_customers(ratios: pd.DataFrame, features: pd.DataFrame) -> pd.DataFrame:
+    """The feeder ratios with ``customers``, the frame's customers of each feeder (``features_<stamp>.parquet``)."""
+    table = ratios.merge(features[["feeder", "customers"]].astype({"feeder": str}), on="feeder", how="left",
+                         validate="one_to_one")
+    if table["customers"].isna().any():
+        raise ValueError("a feeder in grouping has no row in the features table")
+    return table
+
+
 def substation_ratios(ratios: pd.DataFrame, ratings: pd.DataFrame) -> pd.DataFrame:
-    """Per substation and representative: the feeders and the sum of their ratios, with the subregion."""
-    table = (ratios.groupby(["substation", "representative"], sort=True)
-             .agg(feeders=("feeder", "size"), ratio=("ratio", "sum")).reset_index())
+    """Per substation and representative: the feeders, the sum of their ratios and of their customers, with the subregion.
+
+    The column ``customers`` is there only when the feeder ratios carry the customers of the frame.
+    """
+    sums = {"feeders": ("feeder", "size"), "ratio": ("ratio", "sum")}
+    if "customers" in ratios:
+        sums["customers"] = ("customers", "sum")
+    table = ratios.groupby(["substation", "representative"], sort=True).agg(**sums).reset_index()
     table = table.merge(ratings[KEYS], on="substation", how="left", validate="many_to_one")
     if table["subregion"].isna().any():
         raise ValueError("a feeder in grouping sits on a substation the ratings table lacks")
-    return table[[*KEYS, "representative", "feeders", "ratio"]]
+    return table[[*KEYS, "representative", *sums]]
 
 
 def ratio_gate(ratios: pd.DataFrame, representatives: pd.DataFrame, tolerance: float) -> pd.DataFrame:
@@ -183,7 +202,18 @@ def check_mix(curves: pd.DataFrame, shares: pd.DataFrame, ratings: pd.DataFrame,
     gate = {"steps": len(labels), "largest_relative_difference": difference,
             "within_tolerance": difference <= rule["curve_sum_tolerance"],
             "sum_of_substation_kw_at_peak": float(summed.max()), "weighted_head_kw_at_peak": float(direct.max())}
+    for scope, suffix in ((ALL, ""), (WITHOUT, f"_{WITHOUT}")):
+        gate.update(area_peaks(rows[scope]["p"], rows[scope]["peak_kw"], suffix))
     return pd.DataFrame(out), gate
+
+
+def area_peaks(kw: np.ndarray, own_kw: np.ndarray, suffix: str = "") -> dict:
+    """The two peaks of the area in kW from the substations' kW curves (substation by step).
+
+    ``area_peak_kw`` is the largest value over the steps of the sum of the curves;
+    ``own_peaks_sum_kw`` the sum of each substation's kW at its own peak (``own_kw``).
+    """
+    return {f"area_peak_kw{suffix}": float(kw.sum(axis=0).max()), f"own_peaks_sum_kw{suffix}": float(own_kw.sum())}
 
 
 def check_pass(curves: pd.DataFrame, shares: pd.DataFrame, ratings: pd.DataFrame, representatives: pd.DataFrame,
@@ -207,6 +237,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--real-load", type=Path, required=True, help="real_load_<stamp>.parquet")
     parser.add_argument("--representatives", type=Path, required=True, help="representatives_real_<stamp>.parquet")
     parser.add_argument("--groups", type=Path, required=True, help="representatives_groups_<stamp>.parquet")
+    parser.add_argument("--features", type=Path, default=None,
+                        help="features_<stamp>.parquet of the frame; adds the customers to the ratios table")
     parser.add_argument("--out", type=Path, default=None, help="output folder; default <data_root>/<output_folder>")
     config.add_setup_argument(parser)
     args = parser.parse_args(argv)
@@ -218,6 +250,8 @@ def main(argv: list[str] | None = None) -> int:
     groups = read_groups(args.groups, passes["weight_rule"], passes["representatives"])
     ratings = pd.read_csv(args.ratings)
     ratios = feeder_ratios(groups, representatives, pd.read_parquet(args.real_load))
+    if args.features is not None:
+        ratios = attach_customers(ratios, pd.read_parquet(args.features, columns=["feeder", "customers"]))
     shares = substation_ratios(ratios, ratings)
     gate = ratio_gate(ratios, representatives, rule["ratio_sum_tolerance"])
     curves = pd.read_csv(args.curves)

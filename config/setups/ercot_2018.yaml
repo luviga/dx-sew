@@ -761,7 +761,7 @@ strategies:
       ev_controlled_share_source: "https://doi.org/10.1038/s41597-026-07008-6"
       ev_control: "valley_fill_feeder"
       storage_view: "building"
-      strategy_assumption: "ASSUMPTION: under Flex at expected take-up 20 % of the cars charge under a managed plan that fills the valleys of the feeder's load, and every other device runs as under Reinforce. 20 % is the middle participation level of the managed charging cost curve of Matsuda-Dunn et al. (2026), which gives costs at 10, 20 and 30 %."
+      strategy_assumption: "ASSUMPTION: under Flex at expected take-up 20 % of the cars charge under a managed plan that fills the valleys of the feeder's load, and every other device runs as under Reinforce. 20 % is the enrolment of the worked example of Matsuda-Dunn et al. (2026), about USD 112 per vehicle per year for direct load control of light-duty vehicles in 2025; their data file prices every enrolment from 1 % to 61 % of eligible vehicles."
     flex_limit:
       heat_pump_group: "dm"
       ev_controlled_share: 1.00
@@ -935,12 +935,15 @@ costs:
   # A substation transformer unit (decision K90). Public Advocates Office,
   # Distribution Grid Electrification Model 2025, page 50, Table 2-5:
   # https://www.publicadvocates.cpuc.ca.gov/-/media/cal-advocates-website/files/press-room/reports-and-analyses/251030-public-advocates-office-distribution-grid-electrification-model-2025.pdf
+  # The check of the sentence below is San Diego Gas & Electric's unit cost
+  # guide dated 31 March 2025, page 3, Category 7, item 28, the guide of the
+  # regulator above.
   substation_unit:
     price_usd: 4685000
     size_mva: 28
     dollar_year: 2025
     source: "https://www.publicadvocates.cpuc.ca.gov/-/media/cal-advocates-website/files/press-room/reports-and-analyses/251030-public-advocates-office-distribution-grid-electrification-model-2025.pdf"
-  substation_unit_assumption: "ASSUMPTION: a substation transformer unit costs USD 4,685,000 times its MVA over 28, the price of the 28 MW transformer bank in the Public Advocates Office's Distribution Grid Electrification Model 2025 (Table 2-5, 2025 dollars), read as 28 MVA and scaled in proportion to size. San Diego Gas & Electric's 2025 unit cost guide prints USD 4,381,000 for a new 28 MVA 69/12 kV transformer. The envelope of 0.71 to 1 applies."
+  substation_unit_assumption: "ASSUMPTION: a substation transformer unit costs USD 4,685,000 times its MVA over 28, the price of the 28 MW transformer bank in the Public Advocates Office's Distribution Grid Electrification Model 2025 (Table 2-5), read as 28 MVA and scaled in proportion to size. The table states no dollar year and the report gives its results in approximately 2025 dollars, so the price is taken as 2025 dollars. San Diego Gas & Electric's 2025 unit cost guide prints USD 4,381,000 for a new 28 MVA 69/12 kV transformer. The envelope of 0.71 to 1 applies."
   rebalance_assumption: "ASSUMPTION: moving a single-phase lateral to another phase is priced at zero, since it builds no equipment; the crew time is left out."
   seasons_assumption: "ASSUMPTION: a representative's cost in a mix is the larger of its summer and its winter cost, since the equipment built for the harder day also serves the other."
   # Years over which the wires of a pass are paid: the growth years of the
@@ -971,8 +974,9 @@ costs:
       # https://doi.org/10.1038/s41597-026-07008-6 ("2025 USD are used in all
       # cases"), and its data repository, file outputs/costs_table_1_pct.csv,
       # row EV_Type LDV, Program DLC, Scenario mid, Year 2025, Customer_Type
-      # recurring: column 20% gives 111.95 and column 30% gives 141.10 (column
-      # 10% gives 88.87), in dollars per participating vehicle per year.
+      # recurring: column 20% gives 111.95, column 60% gives 440.92 and column
+      # 61%, the last with a value, gives 515.68, in dollars per participating
+      # vehicle per year.
       source: "https://doi.org/10.1038/s41597-026-07008-6"
       data_source: "https://github.com/dsgrid/evmc-supply-curves/blob/f2daecbbba967cbc1279d98f5de1f230a51aefbb/outputs/costs_table_1_pct.csv"
       dollar_year: 2025
@@ -980,9 +984,9 @@ costs:
       managed_under: ["flex_expected", "flex_limit"]
       cost_per_device_year:
         flex_expected: 111.95
-        flex_limit: 141.10
+        flex_limit: 440.92
       held_assumption: "ASSUMPTION: the programme cost per managed car is held at its 2025 value for the 20 years. The source gives lower values for later years, so the cost of Flex is on the high side."
-      limit_assumption: "ASSUMPTION: under Flex at its limit the programme cost per managed car is the source's value at 30 % participation, the highest it gives; the source's cost rises with participation, so the cost at full participation is higher than this value."
+      limit_assumption: "ASSUMPTION: under Flex at its limit the programme cost per managed car is USD 440.92 per year, the source's value at 60 % of eligible vehicles enrolled. 60 % is the round enrolment next to 61 %, the highest the source prices, at USD 515.68. The source's cost rises with enrolment and this strategy manages every car, so the value is a low end."
     homes:
       # A managed home is a home whose heat pump keeps its fuel backup or a
       # home with a battery, under Flex at its limit. No programme cost per
@@ -996,8 +1000,9 @@ costs:
   # Strategy the Flex strategies are compared with in the break-even table.
   reference_strategy: "reinforce"
   # Representatives whose term is left out of the second version of every
-  # area figure (decision K92); no weight changes.
-  report_without: ["p158uhs2_1247--p158udt3722"]
+  # area figure (decisions K92 and K93); no weight changes.
+  report_without: ["p158uhs2_1247--p158udt3722", "p1rhs2_25--p1rdt3505"]
+  report_without_assumption: "ASSUMPTION: two representatives are left out of the second version of every area figure, and no weight changes. The first ends its winter day far under the voltage band, because no pass builds a voltage regulator; at such voltages its loads draw less than their demand, so its cost is understated. The second starts network growth at the highest adoption level from a state that is not physical, which the run answers with thousands of parallel circuits on one service line."
   # Gate tolerance: the area wires cost as the sum over the representatives
   # against the sum over the substations, relative.
   sum_tolerance: 1.0e-9
