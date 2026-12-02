@@ -45,7 +45,7 @@ The command:
 8. writes the event settings folder `<settings folder>_<event>`: a copy of the base one whose `pipeline_config.yaml` names the two event releases and whose `local.yaml` has `runs_root` the folder of `--runs-root`, made absolute. Nothing else differs;
 9. writes the two output files below and checks both pins again.
 
-The package changes only the heating and cooling part columns of a file, and their `_intensity` twins, on the event hours. The event days are placed on the same month and day of the base year (`placement: same_dates`), so a file keeps its 2018 calendar and the coupling reads it as before.
+On the event hours the package changes the heating and cooling part columns of a file, every total that holds them, and their `_intensity` twins. The event days are placed on the same month and day of the base year (`placement: same_dates`), so a file keeps its 2018 calendar and the coupling reads it as before.
 
 ## Order of a batch
 
