@@ -768,3 +768,237 @@ strategies:
       ev_control: "valley_fill_feeder"
       storage_view: "feeder"
       strategy_assumption: "ASSUMPTION: under Flex at its limit every car charges under a managed plan, every building with a heat pump keeps its fuel backup, and every battery follows a daily schedule computed on the feeder's load. It is the technical upper bound of what managing these devices avoids."
+
+passes:
+  # Tables of a pass (dxsew.runs.collect; decision K91). Method note:
+  # docs/passes.md. The files below are those the coupling writes in a
+  # case-season workspace, described in its docs/outputs.md and README:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/docs/outputs.md
+  source: "https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/docs/outputs.md"
+  # Folder of the growth plan, the catalog of line codes and transformer
+  # ratings network growth may use, and the table of the customers.
+  growth_folder: "growth"
+  catalog_file: "network_catalog.json"
+  customers_summary_file: "growth_summary.csv"
+  # Folder of the circuit folders of phase 7, and its tables per workspace.
+  instantiation_folder: "7_circuit_instantiation"
+  built_summary_file: "network_growth_summary.csv"
+  heating_file: "heating_assignment__FULL.csv"
+  heating_summary_file: "heating_assignment__SUMMARY.csv"
+  # Columns of the heating summary that count buildings per heating group
+  # (n_daily_<group>).
+  building_count_prefix: "n_daily_"
+  # Inside a circuit folder: the folder of the final solve and its files.
+  circuit_data_folder: "ModifiedCircuitData"
+  items_file: "network_growth.csv"
+  rounds_file: "network_growth_rounds.csv"
+  line_table_file: "loading_lines.csv"
+  hosts_file: "der_hosts.csv"
+  cars_file: "EVControl/ev_cars.csv"
+  circuit_files:
+    lines: "Lines.dss"
+    transformers: "Transformers.dss"
+    loads: "Loads.dss"
+  # Steps of network growth whose item is a line (its new line code is in the
+  # column now) and whose item is a transformer (coupling README, "Network
+  # growth").
+  line_steps: ["reconductor", "new_feeder"]
+  transformer_steps: ["service_transformer", "regulator_rating"]
+  # Charging groups of the car table.
+  car_groups: ["controlled", "uncontrolled"]
+  # A home is a customer whose load shape, the property below of its Load
+  # lines, starts with this prefix; the segment name of a home in the table of
+  # PV and storage hosts.
+  load_shape_property: "daily"
+  home_shape_prefix: "res_"
+  home_segment: "residential"
+  # Heating group of a heat pump that keeps its fuel backup (adoption.heat_pump_groups).
+  fuel_backup_group: "dm"
+  # Weights of the summary: the order rule and the number of representatives
+  # of record of representatives_real_<stamp>.parquet (decision K85,
+  # docs/representatives.md).
+  weight_rule: "ward_drop"
+  representatives: 33
+
+substation_check:
+  # Year-20 peak of every substation of the frame and the transformer units
+  # it needs, per pass and mix (decision K90). Method note:
+  # docs/substation_check.md. The two percentages are those of the coupling's
+  # configs/growth.yaml at the pin (planning_limits.substation_limit_percent
+  # and network_growth.sizing_percent), and the unit rule that of its
+  # network_growth.substation_units:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/configs/growth.yaml
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/7_circuit_instantiation/deployer_modules/network_growth.py
+  source: "https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/configs/growth.yaml"
+  # A substation is over when its peak exceeds its rating times this percent.
+  substation_limit_percent: 100
+  # Units in all: the peak over (the largest unit's kVA times this percent),
+  # rounded up, at least the existing units.
+  sizing_percent: 75
+  curves_assumption: "ASSUMPTION: every feeder of a group follows its representative's daily curve at the same hours, so feeders of one group on one substation peak together and a substation's peak is on the high side."
+  # Gate tolerances: the feeder ratios of a representative against its weight,
+  # and the sum of all substation curves against the sum of the weighted head
+  # curves, both relative.
+  ratio_sum_tolerance: 1.0e-9
+  curve_sum_tolerance: 1.0e-9
+  sum_tolerance_assumption: "ASSUMPTION: two sums of the same terms taken in a different order agree within a relative 1e-9; they differ only by the rounding of floating-point additions."
+
+costs:
+  # Costs of what a pass builds (decisions K87 to K92). Method note:
+  # docs/costs.md. Wires only: lines, service transformers, voltage regulators
+  # replaced by a larger one and substation transformer units, plus the
+  # programme that manages the devices under a Flex strategy.
+  # The price file, built by dxsew.costs.prices from the DISCO generic cost
+  # table (decision K88).
+  price_file: "inputs/disco_prices.csv"
+  prices:
+    # NREL DISCO, Generic_DISCO_cost_database_v2.xlsx at one commit of its
+    # repository; the download URL is in config/sources.yaml.
+    source_key: "disco_cost_database"
+    permalink: "https://github.com/NatLabRockies/disco/blob/d95fa671918f3b19181d76ffff52e53569525462/disco/extensions/upgrade_simulation/upgrades/Generic_DISCO_cost_database_v2.xlsx"
+    # Sheets and columns of the workbook.
+    line_sheet: "lines"
+    line_columns:
+      kind: "upgrade_type"
+      phases: "phases"
+      voltage_kv: "voltage_kV"
+      ampacity: "ampere_rating"
+      construction: "line_placement"
+      price: "cost_per_m"
+      currency: "cost_units"
+    # The sheet of lines prints its prices in the column cost_per_m, so the
+    # unit of a line price is the printed currency per metre.
+    line_unit_length: "m"
+    transformer_sheet: "transformers"
+    transformer_columns:
+      phases: "phases"
+      voltage_kv: "primary_kV"
+      secondary_kv: "secondary_kV"
+      kva: "rated_kVA"
+      price: "cost"
+      unit: "cost_units"
+    # Kind of a line row as the workbook prints it.
+    line_kinds:
+      rebuilt: "reconductored_line"
+      new: "new_line"
+    # Construction of a line row for each construction code of the coupling's
+    # catalog keys (OH overhead, UG underground).
+    constructions:
+      OH: "overhead"
+      UG: "underground"
+    low_voltage_below_kv: 1.0
+    low_voltage_below_kv_assumption: "ASSUMPTION: a line row of the DISCO table is low voltage when its voltage is below 1 kV and medium voltage otherwise. The line rows of the table are at 0.12 and 0.277 kV or at 4.157 kV and above, so any threshold between 0.277 and 4.157 kV gives the same split."
+  # Dollar year of the DISCO prices and the year every cost is reported in.
+  # U.S. Bureau of Labor Statistics, Consumer Price Index for All Urban
+  # Consumers, U.S. city average, all items, not seasonally adjusted, series
+  # CUUR0000SA0, annual averages: https://data.bls.gov/timeseries/CUUR0000SA0
+  # The date of the last change of the workbook is that of the last commit of
+  # its file: https://github.com/NatLabRockies/disco/commits/main/disco/extensions/upgrade_simulation/upgrades/Generic_DISCO_cost_database_v2.xlsx
+  dollar_year:
+    price_year: 2022
+    report_year: 2025
+    index_series: "CUUR0000SA0"
+    index_source: "https://data.bls.gov/timeseries/CUUR0000SA0"
+    index_annual_average:
+      2022: 292.655
+      2025: 321.943
+  dollar_year_assumption: "ASSUMPTION: the prices of the DISCO generic cost table are taken as 2022 US dollars, the year its file was last changed in its public repository (8 July 2022), because the table states no dollar year. They are brought to 2025 dollars with the CPI-U annual averages of 2022 and 2025, a factor of 1.100; with the producer price index for power and distribution transformers (WPU117409) the factor would be 1.129."
+  # The two ends of the envelope every wires cost is reported at (decision K88).
+  envelope: [0.71, 1.0]
+  envelope_assumption: "ASSUMPTION: every wires cost is reported between 0.71 and 1 times its base price. The DISCO table names no region. If its prices are at the level of California, Texas prices are 0.71 of them, the ratio of distribution plant in service per customer of Texas utilities to that of California utilities in FERC Form 1 filings as published by the PUDL project (https://catalyst.coop/pudl/); the same filings give 0.83 on additions per customer. If its prices are generic, they apply as printed."
+  # How each step of network growth is priced: line (a rebuilt line or second
+  # circuits), feeder (a new feeder), transformer (a replaced or parallel
+  # service transformer), regulator (a voltage regulator replaced by a larger
+  # one), none (priced at zero).
+  steps:
+    reconductor: "line"
+    new_feeder: "feeder"
+    service_transformer: "transformer"
+    regulator_rating: "regulator"
+    rebalance_phases: "none"
+  line_assumption: "ASSUMPTION: a rebuilt or new line takes the price per metre of the DISCO row of its kind (rebuilt or new), level, phases and construction (overhead or underground) with the smallest ampacity at or above the ampacity of its new line code, or the row of the largest ampacity when none is above; among rows of equal ampacity, the row whose voltage is nearest."
+  # A new feeder is priced as a new three-phase medium-voltage line of its
+  # length, with the construction and ampacity of its line code.
+  new_feeder:
+    phases: 3
+    level: "mv"
+  transformer_assumption: "ASSUMPTION: a replaced or parallel service transformer takes the price of the DISCO row of the same phases and kVA whose voltages are nearest; a kVA with no row takes the next larger kVA."
+  # A SMART-DS voltage regulator replaced by a larger one (step
+  # regulator_rating). San Diego Gas & Electric, Rule 21 unit cost guide 2025,
+  # page 2, Category 7, item 5:
+  # https://www.sdge.com/sites/default/files/documents/2025-03/SDGE%20Updated%20Rule21%20Unit%20Cost%20guide%20-%202025.pdf
+  regulator:
+    price_usd: 452300
+    dollar_year: 2025
+    source: "https://www.sdge.com/sites/default/files/documents/2025-03/SDGE%20Updated%20Rule21%20Unit%20Cost%20guide%20-%202025.pdf"
+  regulator_assumption: "ASSUMPTION: a voltage regulator replaced by a larger one costs USD 452,300, the price of a new 200 A voltage regulator in San Diego Gas & Electric's 2025 unit cost guide, in 2025 dollars. Southern California Edison's 2026 guide prints USD 309,000 and Pacific Gas and Electric's guide USD 304,520. The envelope of 0.71 to 1 applies."
+  # A substation transformer unit (decision K90). Public Advocates Office,
+  # Distribution Grid Electrification Model 2025, page 50, Table 2-5:
+  # https://www.publicadvocates.cpuc.ca.gov/-/media/cal-advocates-website/files/press-room/reports-and-analyses/251030-public-advocates-office-distribution-grid-electrification-model-2025.pdf
+  substation_unit:
+    price_usd: 4685000
+    size_mva: 28
+    dollar_year: 2025
+    source: "https://www.publicadvocates.cpuc.ca.gov/-/media/cal-advocates-website/files/press-room/reports-and-analyses/251030-public-advocates-office-distribution-grid-electrification-model-2025.pdf"
+  substation_unit_assumption: "ASSUMPTION: a substation transformer unit costs USD 4,685,000 times its MVA over 28, the price of the 28 MW transformer bank in the Public Advocates Office's Distribution Grid Electrification Model 2025 (Table 2-5, 2025 dollars), read as 28 MVA and scaled in proportion to size. San Diego Gas & Electric's 2025 unit cost guide prints USD 4,381,000 for a new 28 MVA 69/12 kV transformer. The envelope of 0.71 to 1 applies."
+  rebalance_assumption: "ASSUMPTION: moving a single-phase lateral to another phase is priced at zero, since it builds no equipment; the crew time is left out."
+  seasons_assumption: "ASSUMPTION: a representative's cost in a mix is the larger of its summer and its winter cost, since the equipment built for the harder day also serves the other."
+  # Years over which the wires of a pass are paid: the growth years of the
+  # passes (growth.yaml of their settings folders).
+  horizon_years: 20
+  # Timings of the wires payments: even (equal yearly parts), early (all in
+  # year 1), late (all in the last year); the first is the central one.
+  timings: ["even", "early", "late"]
+  timing_assumption: "ASSUMPTION: the wires a pass builds by year 20 are paid in 20 equal yearly parts, years 1 to 20, because the runs give the network at year 20 only. Paying all in year 1 and all in year 20 bound the present value and are reported beside it."
+  # Real discount rates a year; central_rate is the one of the report tables.
+  # U.S. Office of Management and Budget, Circular A-4, Regulatory Analysis,
+  # 17 September 2003, page 33:
+  # https://obamawhitehouse.archives.gov/sites/default/files/omb/assets/omb/circulars/a004/a-4.pdf
+  discount_rates: [0.05, 0.07, 0.09]
+  central_rate: 0.07
+  discount_rate_source: "https://obamawhitehouse.archives.gov/sites/default/files/omb/assets/omb/circulars/a004/a-4.pdf"
+  discount_rate_assumption: "ASSUMPTION: costs are discounted at 7 % a year in real terms, with 5 and 9 % reported beside it. The Office of Management and Budget's Circular A-4 of 2003 gives a real discount rate of 7 percent as the base case for regulatory analysis, an estimate of the average before-tax rate of return to private capital in the United States."
+  # Programmes that manage devices under a Flex strategy (decision K89). Per
+  # kind of device: the strategies under which it is managed, the column of
+  # the circuits table of a pass that counts the managed devices, and the
+  # programme cost per managed device per year under each strategy, in dollars
+  # of the report year (no entry: no value, the cost stays empty).
+  programmes:
+    cars:
+      # Matsuda-Dunn, Hale, Estreich, Lavin and Konar-Steenberg, Bounding the
+      # costs of electric vehicle managed charging: supply curves for
+      # scenarios from 2025 to 2050, Scientific Data 13, 651 (2026),
+      # https://doi.org/10.1038/s41597-026-07008-6 ("2025 USD are used in all
+      # cases"), and its data repository, file outputs/costs_table_1_pct.csv,
+      # row EV_Type LDV, Program DLC, Scenario mid, Year 2025, Customer_Type
+      # recurring: column 20% gives 111.95 and column 30% gives 141.10 (column
+      # 10% gives 88.87), in dollars per participating vehicle per year.
+      source: "https://doi.org/10.1038/s41597-026-07008-6"
+      data_source: "https://github.com/dsgrid/evmc-supply-curves/blob/f2daecbbba967cbc1279d98f5de1f230a51aefbb/outputs/costs_table_1_pct.csv"
+      dollar_year: 2025
+      count_column: "cars_controlled"
+      managed_under: ["flex_expected", "flex_limit"]
+      cost_per_device_year:
+        flex_expected: 111.95
+        flex_limit: 141.10
+      held_assumption: "ASSUMPTION: the programme cost per managed car is held at its 2025 value for the 20 years. The source gives lower values for later years, so the cost of Flex is on the high side."
+      limit_assumption: "ASSUMPTION: under Flex at its limit the programme cost per managed car is the source's value at 30 % participation, the highest it gives; the source's cost rises with participation, so the cost at full participation is higher than this value."
+    homes:
+      # A managed home is a home whose heat pump keeps its fuel backup or a
+      # home with a battery, under Flex at its limit. No programme cost per
+      # managed home is set, so the tables leave it empty and the break-even
+      # payment stands alone.
+      count_column: "homes_fuel_backup_or_storage"
+      managed_under: ["flex_limit"]
+      cost_per_device_year: {}
+  programme_timing_assumption: "ASSUMPTION: the number of managed devices rises in a straight line from zero in year 0 to the count of the year-20 run, and the programme cost is paid each year on that year's count. Paying on the full count in every year is reported as the upper value."
+  scaling_assumption: "ASSUMPTION: a feeder's cost and its curve at the feeder head are its representative's times the ratio of the feeder's fitted real load to the representative's real load."
+  # Strategy the Flex strategies are compared with in the break-even table.
+  reference_strategy: "reinforce"
+  # Representatives whose term is left out of the second version of every
+  # area figure (decision K92); no weight changes.
+  report_without: ["p158uhs2_1247--p158udt3722"]
+  # Gate tolerance: the area wires cost as the sum over the representatives
+  # against the sum over the substations, relative.
+  sum_tolerance: 1.0e-9
+  sum_tolerance_assumption: "ASSUMPTION: two sums of the same costs taken in a different order agree within a relative 1e-9; they differ only by the rounding of floating-point additions."

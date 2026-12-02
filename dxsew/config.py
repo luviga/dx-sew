@@ -78,6 +78,16 @@ SETUP_KEYS = {
                     "power_flow_cap", "report_gains", "bootstrap_draws", "band"},
     "adoption": {"source", "no_heat_pump_group", "heat_pump_groups", "seed_keys", "seed", "levels"},
     "strategies": {"source", "cases"},
+    "passes": {"source", "growth_folder", "catalog_file", "customers_summary_file", "instantiation_folder",
+               "built_summary_file", "heating_file", "heating_summary_file", "building_count_prefix",
+               "circuit_data_folder", "items_file", "rounds_file", "line_table_file", "hosts_file", "cars_file",
+               "circuit_files", "line_steps", "transformer_steps", "car_groups", "load_shape_property",
+               "home_shape_prefix", "home_segment", "fuel_backup_group", "weight_rule", "representatives"},
+    "substation_check": {"source", "substation_limit_percent", "sizing_percent", "ratio_sum_tolerance",
+                         "curve_sum_tolerance"},
+    "costs": {"price_file", "prices", "dollar_year", "envelope", "steps", "new_feeder", "regulator",
+              "substation_unit", "horizon_years", "timings", "discount_rates", "central_rate",
+              "discount_rate_source", "programmes", "reference_strategy", "report_without", "sum_tolerance"},
 }
 # Blocks that also hold the texts a run fills (runtime.yaml names.texts_key).
 BLOCKS_WITH_TEXTS = ("fit_target", "fit")

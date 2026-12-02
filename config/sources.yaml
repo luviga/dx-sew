@@ -24,3 +24,8 @@ cb_2018_48_tract_500k:
   url: https://www2.census.gov/geo/tiger/GENZ2018/shp/cb_2018_48_tract_500k.zip
   found_on: https://www.census.gov/geographies/mapping-files/time-series/geo/carto-boundary-file.2018.html
   retrieved: 2026-11-21
+disco_cost_database:
+  url: https://github.com/NatLabRockies/disco/raw/d95fa671918f3b19181d76ffff52e53569525462/disco/extensions/upgrade_simulation/upgrades/Generic_DISCO_cost_database_v2.xlsx
+  found_on: https://github.com/NatLabRockies/disco/blob/d95fa671918f3b19181d76ffff52e53569525462/disco/extensions/upgrade_simulation/upgrades/Generic_DISCO_cost_database_v2.xlsx
+  found_via: NREL DISCO documentation, Upgrade Cost Analysis (https://natlabrockies.github.io/disco/analysis-workflows/upgrade-cost-analysis.html)
+  retrieved: 2026-12-01
