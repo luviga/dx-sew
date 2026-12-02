@@ -340,7 +340,7 @@ weather_injection:
   # Settings of the package without the event, which each injection names
   # with --event. The keys and their meaning are in the package README at the
   # pinned commit, section "Settings":
-  # https://github.com/luviga/eulp-weather-events/blob/8809ac08d97f7afda51dffabf64f4c19441e06d7/README.md#L54-L82
+  # https://github.com/luviga/eulp-weather-events/blob/c22ff06d3133ae911d2c634890577945c3386b57/README.md#L67-L95
   # They are written out so that the runs do not depend on the package default.
   settings:
     window: null
@@ -383,20 +383,20 @@ weather_injection:
   # this name in the folder metadata_and_annual_results/by_state/state=<state>/parquet/ of
   # https://oedi-data-lake.s3.amazonaws.com/nrel-pds-building-stock/end-use-load-profiles-for-us-building-stock/2024/resstock_amy2018_release_2/
   # and the package reads it for homes on an upgrade other than 0:
-  # https://github.com/luviga/eulp-weather-events/blob/8809ac08d97f7afda51dffabf64f4c19441e06d7/src/eulp_weather_events/inject.py#L265-L274
+  # https://github.com/luviga/eulp-weather-events/blob/c22ff06d3133ae911d2c634890577945c3386b57/src/eulp_weather_events/inject.py#L285-L294
   res_upgrade_meta_file: "{state}_upgrade{upgrade:02d}_metadata_and_annual_results.parquet"
   # County weather file of the businesses, in the folder
   # weather_county_weather_dir of config/local.yaml. {year} is the setup's
   # year. NREL publishes the files in the folder weather/amy2018/ of
   # https://oedi-data-lake.s3.amazonaws.com/nrel-pds-building-stock/end-use-load-profiles-for-us-building-stock/2024/comstock_amy2018_release_1/
   # and the package reads them by this name:
-  # https://github.com/luviga/eulp-weather-events/blob/8809ac08d97f7afda51dffabf64f4c19441e06d7/src/eulp_weather_events/inject.py#L296-L302
+  # https://github.com/luviga/eulp-weather-events/blob/c22ff06d3133ae911d2c634890577945c3386b57/src/eulp_weather_events/inject.py#L316-L322
   county_weather_file: "{county}_{year}.csv"
-  pool_assumption: "ASSUMPTION: the package's forests are trained, for each sector and upgrade, on every building file in the run's download folder at once, because the package trains them on all buildings passed in one call and a call with few buildings trains weaker forests (eulp-weather-events README, section Pooled pieces, https://github.com/luviga/eulp-weather-events/blob/8809ac08d97f7afda51dffabf64f4c19441e06d7/README.md#L48-L49). Every case of a batch therefore finishes phase 5a before the injection, and a case added later needs the injection to be run again."
+  pool_assumption: "ASSUMPTION: the package's forests are trained, for each sector and upgrade, on every building file in the run's download folder at once, because the package trains them on all buildings passed in one call and a call with few buildings trains weaker forests (eulp-weather-events README, section Pooled pieces, https://github.com/luviga/eulp-weather-events/blob/c22ff06d3133ae911d2c634890577945c3386b57/README.md#L61-L62). Every case of a batch therefore finishes phase 5a before the injection, and a case added later needs the injection to be run again."
   # Upgrades the coupling downloads:
   # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/5a_eulp_downloads/download_parquets_residential_impl.py#L45
   # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/5a_eulp_downloads/download_parquets_commercial_impl.py#L41
-  upgrades_assumption: "ASSUMPTION: every upgrade the coupling downloads is injected, homes 0, 1, 2 and 4 and businesses 0, 1, 2, 3, 8, 9, 19 and 20, so that no building file of an event release keeps base-year weather on the event days. The package's hold-out test covers homes on upgrades 0, 1, 2 and 4 and businesses on upgrades 0, 1 and 2 (eulp-weather-events, validation/holdout_run.py, https://github.com/luviga/eulp-weather-events/blob/8809ac08d97f7afda51dffabf64f4c19441e06d7/validation/holdout_run.py#L1-L8); businesses on upgrades 3, 8, 9, 19 and 20 use the same rules untested."
+  upgrades_assumption: "ASSUMPTION: every upgrade the coupling downloads is injected, homes 0, 1, 2 and 4 and businesses 0, 1, 2, 3, 8, 9, 19 and 20, so that no building file of an event release keeps base-year weather on the event days. The package's hold-out test covers homes on upgrades 0, 1, 2 and 4 and businesses on upgrades 0, 1 and 2 (eulp-weather-events, validation/holdout_run.py, https://github.com/luviga/eulp-weather-events/blob/c22ff06d3133ae911d2c634890577945c3386b57/validation/holdout_run.py#L1-L8); businesses on upgrades 3, 8, 9, 19 and 20 use the same rules untested."
 
 curves:
   # Year curves of the run feeders and common days (K48 with K60, K66, K67).

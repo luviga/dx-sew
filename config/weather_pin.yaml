@@ -5,4 +5,4 @@
 # config/local.yaml) is at another commit or has local changes. The pin moves
 # only by a recorded decision (docs/weather.md).
 repository: https://github.com/luviga/eulp-weather-events
-commit: 8809ac08d97f7afda51dffabf64f4c19441e06d7
+commit: c22ff06d3133ae911d2c634890577945c3386b57
