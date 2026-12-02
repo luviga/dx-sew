@@ -28,10 +28,10 @@ An event release is not on OEDI, so phase 5a finds nothing to download and the l
 ## The command
 
 ```
-uv run python -m dxsew.runs.weather --settings <coupling settings folder> --case <one case of it> --event <event name> --stamp <stamp> [--setup <id>]
+uv run python -m dxsew.runs.weather --settings <coupling settings folder> --case <one case of it> --event <event name> --runs-root <folder> --stamp <stamp> [--setup <id>]
 ```
 
-`--settings` is the settings folder of the base cases, written by `dxsew.runs.cases` ([runs.md](runs.md)). `--case` is any one case of it; it tells the adapter the state, the download date and the folders of the batch. `--event` is the name of one event of the package at the pin, for example `february_2021`.
+`--settings` is the settings folder of the base cases, written by `dxsew.runs.cases` ([runs.md](runs.md)). `--case` is any one case of it; it tells the adapter the state, the download date and the folders of the batch. `--event` is the name of one event of the package at the pin, for example `february_2021`. `--runs-root` is the folder of the coupling runs of the event cases. Before it writes anything the command stops when that folder, made absolute, is the base settings folder's `runs_root` or has more characters than it, and the message gives both lengths.
 
 The command:
 
@@ -42,7 +42,7 @@ The command:
 5. copies each base metadata folder to its event name;
 6. writes a job file and runs `weather_job.py` with `weather_python`, in isolated mode and with no byte-code files, so nothing is written into the package clone. The job makes one call of `inject_folder` per sector and upgrade present in the base download folder, over every building file of that upgrade, and writes the files under the same names into the event download folder;
 7. checks that each event download folder holds exactly the file names of its base folder;
-8. writes the event settings folder `<settings folder>_<event>`: a copy of the base one whose `pipeline_config.yaml` names the two event releases and whose `local.yaml` has `runs_root` `<runs_root>_<event>`. Nothing else differs;
+8. writes the event settings folder `<settings folder>_<event>`: a copy of the base one whose `pipeline_config.yaml` names the two event releases and whose `local.yaml` has `runs_root` the folder of `--runs-root`, made absolute. Nothing else differs;
 9. writes the two output files below and checks both pins again.
 
 The package changes only the heating and cooling part columns of a file, and their `_intensity` twins, on the event hours. The event days are placed on the same month and day of the base year (`placement: same_dates`), so a file keeps its 2018 calendar and the coupling reads it as before.
@@ -51,7 +51,7 @@ The package changes only the heating and cooling part columns of a file, and the
 
 1. Base cases. Prepare the cases with `dxsew.runs.cases` and run every case and season through phase `5a`, the serial part of `dxsew.runs.batch` ([trial.md](trial.md)). After phase 5a of the last case the base download folders hold every building file of the batch. The later phases of the base cases read the base folders only and can run before or after the injection.
 2. One injection per event, with the command above.
-3. Event cases. Run the same case files with `--settings <settings folder>_<event>`, from phase `pre`. Their workspaces go under `<runs_root>_<event>`. Phase 5a of an event case downloads nothing.
+3. Event cases. Run the same case files with `--settings <settings folder>_<event>`, from phase `pre`. Their workspaces go under the folder given with `--runs-root`. Phase 5a of an event case downloads nothing.
 
 A case added to the batch later brings new building files into the base download folders. The event release then has to be built again: delete its metadata folders, its download folders and its settings folder, and run the injection again.
 
@@ -77,8 +77,8 @@ The machine paths are in `config/local.yaml`: `weather_repo`, `weather_python`, 
 
 ## Known limits
 
-- The event does not reach the coupling's results at these two pins. The package does not recompute the total columns of a building file; only the heating and cooling series and their parts change (package README, "Known limits"). The coupling reads only the total column, `out.electricity.total.energy_consumption`, in its phases 5b, 5c and 5d. An event run therefore uses the event release, and gives the peak days and the power flows of the base run, until the total column of an event release follows its parts.
-- The event runs root is longer than the base one by the event name and one character, and so is every path of an event workspace. On Windows a program that does not use long paths cannot write a file whose full path has 260 characters or more (https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation). Phase 7c of the coupling writes OpenDSS monitor files with long names several folders below the workspace and stops when one is missing, so it fails when the base workspaces are already near that limit. Keep `runs_root` short.
+- From version 0.3.0 the package moves the totals that hold the replaced parts by the same change (package README, https://github.com/luviga/eulp-weather-events/blob/c22ff06d3133ae911d2c634890577945c3386b57/README.md#L49-L59), and the coupling reads the electricity total, `out.electricity.total.energy_consumption`, so the event reaches its results.
+- Every path of an event workspace starts with the event runs root, so the command stops when `--runs-root` has more characters than the base `runs_root`. On Windows a program that does not use long paths cannot write a file whose full path has 260 characters or more (https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation). Phase 7c of the coupling writes OpenDSS monitor files with long names several folders below the workspace and stops when one is missing, so it fails when the workspaces are near that limit. Keep both runs roots short, and give the event one no more characters than the base one.
 - The package reads every building file of one call into memory before it writes any, so the memory of an injection grows with the number of buildings in the download folder.
 - Homes are supported on upgrades 0, 1, 2 and 4 only. A home file of another upgrade stops the injection.
 - A sector with one building, or very few, trains its forests on those buildings alone (`pool_assumption`).

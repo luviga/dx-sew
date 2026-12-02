@@ -1,6 +1,7 @@
 """The weather adapter: names of the event releases, its stops, the event settings folder and its pin."""
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -87,6 +88,15 @@ def test_pin_file_names_the_package():
     pin = coupling.read_pin(ROOT / "config" / weather.PIN_FILE)
     assert pin["repository"] == "https://github.com/luviga/eulp-weather-events"
     assert len(pin["commit"]) == 40 and set(pin["commit"]) <= set("0123456789abcdef")
+
+
+def test_pin_file_names_version_0_3_0_and_every_package_link_follows_it():
+    pin = coupling.read_pin(ROOT / "config" / weather.PIN_FILE)
+    assert pin["commit"] == "c22ff06d3133ae911d2c634890577945c3386b57"
+    link = re.compile(r"https://github\.com/luviga/eulp-weather-events/blob/([0-9a-f]+)/")
+    for name in ("config/setups/ercot_2018.yaml", "docs/weather.md", "docs/configuration.md"):
+        commits = link.findall((ROOT / name).read_text(encoding="utf-8"))
+        assert set(commits) <= {pin["commit"]}, name
 
 
 # ------------------------------------------------------------------ names, against the coupling's
@@ -257,10 +267,11 @@ def test_a_local_change_of_the_package_stops(repo):
 
 
 # ------------------------------------------------------------------ the event settings folder
-def base_settings(folder):
+def base_settings(folder, runs_root):
+    """A base settings folder whose ``runs_root`` is the absolute folder given."""
     folder.mkdir(parents=True)
     dump({"smart_ds_base": "/srv/base", "eulp_metadata_root": "/srv/meta", "evwatts_extract_dir": "/srv/ev",
-          "runs_root": "/srv/work/runs"}, folder / "local.yaml")
+          "runs_root": Path(runs_root).as_posix()}, folder / "local.yaml")
     dump({"topologies": {"T1": {"parquet_relpath": "runs/parquet_data", "status": "ready"}}},
          folder / "topology_registry.yaml")
     dump({"eulp_release": {"residential": "resstock_amy2018_release_2"}, "horizon_days": 1},
@@ -271,22 +282,63 @@ def base_settings(folder):
 
 def test_event_settings_folder_differs_only_in_the_releases_and_runs_root(block, tmp_path):
     plan = weather.release_plan(block, {"residential": HOMES_BASE, "commercial": BUSINESSES_BASE}, STATE, DATE, EVENT)
-    base = base_settings(tmp_path / "coupling_settings_runs_x")
+    base = base_settings(tmp_path / "coupling_settings_runs_x", tmp_path / "work" / "runs_base")
     before = {path.name: path.read_bytes() for path in base.iterdir()}
     target = tmp_path / "coupling_settings_runs_x_february_2021"
-    written = weather.write_event_settings(base, target, plan, EVENT)
+    written = weather.write_event_settings(base, target, plan, tmp_path / "work" / "runs_next")
     assert {path.name: path.read_bytes() for path in base.iterdir()} == before
     assert sorted(path.name for path in written) == sorted(before) == sorted(path.name for path in target.iterdir())
     for name in ("topology_registry.yaml", "given_days.csv"):
         assert (target / name).read_bytes() == before[name]
     local = yaml.safe_load((target / "local.yaml").read_text(encoding="utf-8"))
-    assert local == {**yaml.safe_load(before["local.yaml"]), "runs_root": "/srv/work/runs_february_2021"}
+    assert local == {**yaml.safe_load(before["local.yaml"]), "runs_root": (tmp_path / "work" / "runs_next").as_posix()}
     pipeline = yaml.safe_load((target / "pipeline_config.yaml").read_text(encoding="utf-8"))
     assert pipeline == {"eulp_release": {"residential": "resstock_amy2018_release_2_february_2021",
                                          "commercial": "comstock_amy2018_release_1_february_2021"},
                         "horizon_days": 1}
     with pytest.raises(weather.WeatherError, match="exist and are not empty"):
-        weather.write_event_settings(base, target, plan, EVENT)
+        weather.write_event_settings(base, target, plan, tmp_path / "work" / "runs_next")
+
+
+def test_the_event_runs_root_is_the_folder_given_made_absolute(tmp_path, monkeypatch):
+    base = base_settings(tmp_path / "coupling_settings_runs_x", tmp_path / "work" / "runs_base")
+    assert weather.event_runs_root(base, tmp_path / "work" / "runs_next") == (tmp_path / "work" / "runs_next").as_posix()
+    assert weather.event_runs_root(base, tmp_path / "work" / "ev") == (tmp_path / "work" / "ev").as_posix()
+    (tmp_path / "work").mkdir()
+    monkeypatch.chdir(tmp_path / "work")
+    assert weather.event_runs_root(base, Path("runs_next")) == (tmp_path / "work" / "runs_next").as_posix()
+
+
+def test_a_longer_or_the_same_event_runs_root_stops_before_anything_is_written(block, tmp_path):
+    plan = weather.release_plan(block, {"residential": HOMES_BASE, "commercial": BUSINESSES_BASE}, STATE, DATE, EVENT)
+    base_root = (tmp_path / "work" / "runs_base").as_posix()
+    base = base_settings(tmp_path / "coupling_settings_runs_x", base_root)
+    target = tmp_path / "coupling_settings_runs_x_february_2021"
+    for given in (tmp_path / "work" / "runs_event", tmp_path / "work" / "runs_base", tmp_path / "work" / "runs_base_x"):
+        given_root = Path(given).as_posix()
+        message = (f"has {len(given_root)} characters and the base runs_root {base_root} "
+                   f"has {len(base_root)}")
+        with pytest.raises(weather.WeatherError, match=re.escape(message)):
+            weather.event_runs_root(base, given)
+        with pytest.raises(weather.WeatherError, match=re.escape(message)):
+            weather.write_event_settings(base, target, plan, given)
+        assert not target.exists()
+
+
+def test_the_old_rule_of_the_event_runs_root_is_gone(block, tmp_path):
+    plan = weather.release_plan(block, {"residential": HOMES_BASE, "commercial": BUSINESSES_BASE}, STATE, DATE, EVENT)
+    base = base_settings(tmp_path / "coupling_settings_runs_x", tmp_path / "work" / "runs_base")
+    target = tmp_path / "coupling_settings_runs_x_february_2021"
+    old_rule = f"{(tmp_path / 'work' / 'runs_base').as_posix()}_{EVENT}"
+    with pytest.raises(weather.WeatherError, match="characters"):
+        weather.write_event_settings(base, target, plan, old_rule)
+    weather.write_event_settings(base, target, plan, tmp_path / "work" / "runs_next")
+    local = yaml.safe_load((target / "local.yaml").read_text(encoding="utf-8"))
+    assert local["runs_root"] != old_rule and not local["runs_root"].endswith(EVENT)
+    source = Path(weather.__file__).read_text(encoding="utf-8")
+    assert "<runs_root>_<event>" not in source and "_{event}\"" not in source
+    with pytest.raises(SystemExit):
+        weather.main(["--settings", str(base), "--case", "c", "--event", EVENT, "--stamp", "s1"])
 
 
 # ------------------------------------------------------------------ the whole command, with the package replaced
@@ -297,7 +349,7 @@ def test_main_writes_the_event_release_and_stops_on_a_second_run(block, tmp_path
     clone.mkdir()
     dump({"eulp_release": {"residential": "resstock_tmy3_release_2", "commercial": "comstock_amy2018_release_1",
                            "residential_year": 2024, "commercial_year": 2024}}, clone / "pipeline_config.yaml")
-    settings_folder = base_settings(data_root / "texas" / "coupling_settings_runs_x")
+    settings_folder = base_settings(data_root / "texas" / "coupling_settings_runs_x", tmp_path / "work" / "runs_base")
     case = data_root / "texas" / "case.yaml"
     dump({"case_id": "c1", "topology_id": "T1", "donor_id": "TX"}, case)
     for dataset in ("residential", "commercial"):
@@ -349,6 +401,13 @@ def test_main_writes_the_event_release_and_stops_on_a_second_run(block, tmp_path
     monkeypatch.setattr(weather, "run_job", fake_job)
     argv = ["--settings", str(settings_folder), "--case", str(case), "--event", EVENT, "--stamp", "s1",
             "--setup", "ercot_2018"]
+    files_before = sorted(path for path in tmp_path.rglob("*"))
+    for longer in ("runs_event", "runs_base"):
+        with pytest.raises(weather.WeatherError, match="characters"):
+            weather.main([*argv, "--runs-root", str(tmp_path / "work" / longer)])
+        assert sorted(path for path in tmp_path.rglob("*")) == files_before
+        assert checked == []
+    argv = [*argv, "--runs-root", str(tmp_path / "work" / "runs_next")]
     assert weather.main(argv) == 0
     capsys.readouterr()
 
@@ -366,7 +425,7 @@ def test_main_writes_the_event_release_and_stops_on_a_second_run(block, tmp_path
     assert summary["pins"]["coupling"] == coupling.read_pin()
     assert summary["package_settings"]["event"] == EVENT and summary["package_settings"]["gap_fill"] == "interpolate_then_nearest"
     assert set(summary["assumptions"]) == {"pool", "upgrades"}
-    assert summary["event_runs_root"] == "/srv/work/runs_february_2021"
+    assert summary["event_runs_root"] == (tmp_path / "work" / "runs_next").as_posix()
     event_settings = out / "coupling_settings_runs_x_february_2021"
     assert Path(summary["event_settings_folder"]) == event_settings
     assert yaml.safe_load((event_settings / "pipeline_config.yaml").read_text(encoding="utf-8"))["eulp_release"] == {
@@ -380,5 +439,5 @@ def test_main_writes_the_event_release_and_stops_on_a_second_run(block, tmp_path
 def test_main_refuses_an_event_name_that_is_no_name(capsys):
     for event in ("none", "February 2021", "../x"):
         with pytest.raises(SystemExit):
-            weather.main(["--settings", "s", "--case", "c", "--event", event, "--stamp", "s1"])
+            weather.main(["--settings", "s", "--case", "c", "--event", event, "--runs-root", "r", "--stamp", "s1"])
     capsys.readouterr()

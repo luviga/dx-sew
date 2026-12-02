@@ -10,7 +10,11 @@ package installed (``weather_python`` of ``config/local.yaml``).
 Run from the repository::
 
     uv run python -m dxsew.runs.weather --settings <coupling settings folder> --case <one case of it> \\
-        --event <event name> --stamp <stamp> [--setup <id>]
+        --event <event name> --runs-root <folder> --stamp <stamp> [--setup <id>]
+
+``--runs-root`` is the folder of the event cases' coupling runs. Before it
+writes anything the command stops when that folder, made absolute, is the base
+settings folder's ``runs_root`` or has more characters than it.
 
 The command:
 
@@ -34,7 +38,8 @@ The command:
    base folder;
 8. writes the event settings folder ``<settings folder>_<event>``, a copy of the
    base one whose ``pipeline_config.yaml`` names the two event releases and
-   whose ``local.yaml`` has ``runs_root`` ``<runs_root>_<event>``;
+   whose ``local.yaml`` has ``runs_root`` the folder of ``--runs-root``, made
+   absolute;
 9. writes ``<data_root>/<output_folder>/weather_<event>_<stamp>.csv`` (one row
    per sector and upgrade) and ``weather_<event>_<stamp>.json`` (both pins, the
    package settings, the release and folder names, the inputs used and the
@@ -293,9 +298,32 @@ def check_event_folders(plan: dict, download_root: Path) -> dict[str, int]:
     return counts
 
 
-def write_event_settings(base: Path, target: Path, plan: dict, event: str) -> list[Path]:
-    """The event settings folder: the base files, the two event releases and ``runs_root`` ``<runs_root>_<event>``."""
+def event_runs_root(base: Path, runs_root: Path) -> str:
+    """``runs_root`` of the event cases: the folder given, made absolute.
+
+    It stops when that folder is the base folder's ``runs_root`` or has more
+    characters than it. Every workspace path of the coupling starts with the
+    runs root, and its phase 7c writes files whose full paths come close to the
+    Windows path limit, so an event workspace must not be deeper than the base
+    one.
+    """
+    local = read_yaml(Path(base) / LOCAL_FILE)
+    if not local.get(RUNS_ROOT_KEY):
+        raise WeatherError(f"{Path(base) / LOCAL_FILE} has no {RUNS_ROOT_KEY}")
+    base_root = Path(str(local[RUNS_ROOT_KEY])).as_posix()
+    event_root = Path(os.path.abspath(runs_root)).as_posix()
+    same = os.path.normcase(os.path.abspath(base_root)) == os.path.normcase(os.path.abspath(event_root))
+    if same or len(event_root) > len(base_root):
+        raise WeatherError(f"the event runs root {event_root} has {len(event_root)} characters and the base "
+                           f"{RUNS_ROOT_KEY} {base_root} has {len(base_root)}; give --runs-root another folder "
+                           f"with no more characters than the base one")
+    return event_root
+
+
+def write_event_settings(base: Path, target: Path, plan: dict, runs_root: Path) -> list[Path]:
+    """The event settings folder: the base files, the two event releases and ``runs_root`` the folder given."""
     base, target = Path(base), Path(target)
+    event_root = event_runs_root(base, runs_root)
     stop_if_taken([target])
     target.mkdir(parents=True, exist_ok=True)
     written = []
@@ -304,9 +332,7 @@ def write_event_settings(base: Path, target: Path, plan: dict, event: str) -> li
             shutil.copyfile(entry, target / entry.name)
             written.append(target / entry.name)
     local = read_yaml(base / LOCAL_FILE)
-    if not local.get(RUNS_ROOT_KEY):
-        raise WeatherError(f"{base / LOCAL_FILE} has no {RUNS_ROOT_KEY}")
-    local[RUNS_ROOT_KEY] = f"{str(local[RUNS_ROOT_KEY]).rstrip('/')}_{event}"
+    local[RUNS_ROOT_KEY] = event_root
     pipeline = read_yaml(base / PIPELINE_FILE) if (base / PIPELINE_FILE).is_file() else {}
     pipeline[RELEASE_KEY] = {**(pipeline.get(RELEASE_KEY) or {}),
                              **{dataset: plan[dataset]["event"]["release"] for dataset in SECTORS}}
@@ -326,12 +352,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--settings", type=Path, required=True, help="coupling settings folder of the base cases")
     parser.add_argument("--case", type=Path, required=True, help="one case file of that folder")
     parser.add_argument("--event", required=True, help="name of one event of the package (its README lists them)")
+    parser.add_argument("--runs-root", type=Path, required=True,
+                        help="folder of the event cases' coupling runs, written as runs_root of the event settings "
+                             "folder; another folder than the base runs_root, with no more characters")
     parser.add_argument("--stamp", required=True, help="stamp of this job, in every output name")
     config.add_setup_argument(parser)
     args = parser.parse_args(argv)
     setup_id = config.use_setup(args.setup)
     if not EVENT_NAME.fullmatch(args.event) or args.event == NO_EVENT:
         parser.error("--event must be an event name of the package in lower case letters, digits and underscores")
+    # Before anything is written: the runs root of the event cases.
+    event_root = event_runs_root(args.settings, args.runs_root)
 
     settings = load_sample_settings()
     block = block_of(settings)
@@ -402,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
     counts = check_event_folders(plan, download_root)
 
     # Settings folder of the event cases and the two output files.
-    written = write_event_settings(args.settings, event_settings, plan, args.event)
+    written = write_event_settings(args.settings, event_settings, plan, event_root)
     write_csv(rows.sort_values(list(ROW_KEYS), kind="mergesort"), paths.output / f"weather_{name}.csv")
     names = load_runtime()["names"]
     summary = {
