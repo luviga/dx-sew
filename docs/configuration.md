@@ -274,6 +274,68 @@ The strategies compared in cost (decisions K89 and K91), command `dxsew.runs.str
 | `cases.<name>.storage_view` | `der_sizing.storage_view` of `pipeline_config.yaml`: the curve a battery's schedule is computed on |
 | `cases.<name>.strategy_assumption` | The sentence of the strategy |
 
+### `passes`
+
+The tables of a pass, command `dxsew.runs.collect`, method note [passes.md](passes.md).
+
+| Key | Meaning |
+|---|---|
+| `source` | Permalink of the coupling's `docs/outputs.md`, which describes the files below |
+| `growth_folder`, `catalog_file`, `customers_summary_file` | Folder of the growth plan in a workspace, its catalog of line codes and transformer ratings, and its table of customers |
+| `instantiation_folder`, `built_summary_file`, `heating_file`, `heating_summary_file` | Folder of the circuit folders of phase 7, the summary of what network growth built, and the two heating assignment tables |
+| `building_count_prefix` | Start of the columns of the heating summary that count buildings per heating group |
+| `circuit_data_folder`, `items_file`, `rounds_file`, `line_table_file`, `hosts_file` | Folder of the final solve inside a circuit folder, the built items, the rounds, the line loading table and the table of PV and storage hosts |
+| `cars_file` | The car table of a circuit folder |
+| `circuit_files` | The `.dss` files of the final solve: `lines`, `transformers`, `loads` |
+| `line_steps`, `transformer_steps` | Steps of network growth whose item is a line, and whose item is a transformer |
+| `car_groups` | Charging groups of the car table |
+| `load_shape_property`, `home_shape_prefix`, `home_segment` | Property of a Load line that names its load shape, the start of a home's load shape name, and the segment name of a home among the hosts |
+| `fuel_backup_group` | Heating group of a heat pump that keeps its fuel backup |
+| `weight_rule`, `representatives` | Order rule and number of representatives of record whose weights the summary and the substation check use |
+
+### `substation_check`
+
+The peak of every substation and the transformer units it needs, command `dxsew.assembly.substation_check` (decision K90), method note [substation_check.md](substation_check.md).
+
+| Key | Meaning |
+|---|---|
+| `source` | Permalink of the coupling's `configs/growth.yaml`, the source of the two percentages |
+| `substation_limit_percent` | A substation is over when its peak exceeds its rating times this percent |
+| `sizing_percent` | The units in all are the peak over the largest unit's kVA times this percent, rounded up |
+| `curves_assumption` | The sentence of the summed curves |
+| `ratio_sum_tolerance`, `curve_sum_tolerance` | Relative tolerances of the two gates, with their sentence `sum_tolerance_assumption` |
+
+### `costs`
+
+The costs of what a pass builds (decisions K87 to K92), commands `dxsew.costs.prices`, `dxsew.costs.items` and `dxsew.costs.tables`, method note [costs.md](costs.md).
+
+| Key | Meaning |
+|---|---|
+| `price_file` | Path of the price file from the project root |
+| `prices.source_key`, `prices.permalink` | Key of the workbook's download URL in `config/sources.yaml`, and the permalink written in every row of the price file |
+| `prices.line_sheet`, `prices.line_columns`, `prices.line_unit_length` | Sheet of lines, its columns, and the length unit of a line price |
+| `prices.transformer_sheet`, `prices.transformer_columns` | Sheet of transformers and its columns |
+| `prices.line_kinds` | Kind of a line row as the workbook prints it, for a rebuilt and for a new line |
+| `prices.constructions` | Construction of a line row for each construction code of the coupling's catalog keys |
+| `prices.low_voltage_below_kv` | Voltage below which a line row is low voltage, with its sentence |
+| `dollar_year` | `price_year` and `report_year`, the index series, its source and its two annual averages; the code computes their ratio. Sentence `dollar_year_assumption` |
+| `envelope` | The two ends every wires cost is reported at, with `envelope_assumption` |
+| `steps` | Kind of price of each step of network growth: `line`, `feeder`, `transformer`, `regulator` or `none` |
+| `line_assumption`, `transformer_assumption`, `rebalance_assumption`, `seasons_assumption` | Sentences of the line rows, the transformer rows, a moved lateral and the larger season |
+| `new_feeder` | Phases and level a new feeder is priced at |
+| `regulator` | Price of a voltage regulator replaced by a larger one, its dollar year and source, with `regulator_assumption` |
+| `substation_unit` | Price of a substation transformer unit of `size_mva`, its dollar year and source, with `substation_unit_assumption` |
+| `horizon_years`, `timings` | Years over which the wires are paid, and the timings of the payments (the first is the central one), with `timing_assumption` |
+| `discount_rates`, `central_rate`, `discount_rate_source` | Real discount rates a year, the one of the report tables and the document it is compared with, with `discount_rate_assumption` |
+| `programmes.<kind>.managed_under` | Strategies under which a device of this kind is managed |
+| `programmes.<kind>.count_column` | Column of the circuits table of a pass that counts the managed devices |
+| `programmes.<kind>.cost_per_device_year` | Programme cost per managed device per year under each strategy, in dollars of the report year; no entry leaves the cost empty |
+| `programmes.<kind>.source`, `data_source`, `dollar_year` | Source of the cost, its data file and its dollar year, with the sentences of the kind |
+| `programme_timing_assumption`, `scaling_assumption` | Sentences of the count of managed devices over the years and of the feeders that are not representatives |
+| `reference_strategy` | Strategy the Flex strategies are compared with |
+| `report_without` | Representatives whose term is left out of the scope `without` |
+| `sum_tolerance` | Relative tolerance of the check of the two sums of the area wires cost, with its sentence |
+
 ## `config/areas.yaml`
 
 `areas`: a list of areas, each with `name` (in output file names), `states` (postal codes), `rto` (column of the RTO group of the EIA-861 utility data file), `ba_code` (balancing authority code on the EIA-861 sales rows), `ba_prefix` (start of the area's polygon names on the map) and `veto_ignore_marks`.
@@ -291,6 +353,8 @@ The strategies compared in cost (decisions K89 and K91), command `dxsew.runs.str
 | `minutes_per_point`, `points_per_hour` | 15-minute points of the building files; checked against `minutes_per_hour` |
 | `wye_voltage_ratio_squared` | Square of the line-to-line over line-to-neutral voltage of a wye |
 | `fips_state_digits` | Digits of a state FIPS code |
+| `percent_per_unit` | Percent in one |
+| `kva_per_mva` | Kilovolt-amperes per megavolt-ampere |
 
 ## `config/runtime.yaml`
 

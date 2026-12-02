@@ -6,9 +6,9 @@ The layout follows [OSTRAM](https://github.com/Climate-Lead-Group/OSTRAM) (decis
 
 ## Folder layout
 
-- `dxsew/`: the Python package, region-neutral. Subpackages `sources` (readers of the public data), `frame` (veto, map, sample, trust checks, features, groups, representatives and their scout), `curves` (year curves and common days), `fit` (fit target and weights), `runs` (staging, coupling settings, cases and the coupling at its pin) and `assembly` (substation transformers, ratings and the baseline assembly).
+- `dxsew/`: the Python package, region-neutral. Subpackages `sources` (readers of the public data), `frame` (veto, map, sample, trust checks, features, groups, representatives and their scout), `curves` (year curves and common days), `fit` (fit target and weights), `runs` (staging, coupling settings, cases, the coupling at its pin, the strategies and the tables of a pass), `assembly` (substation transformers, ratings, the baseline assembly and the substation check) and `costs` (the price file, the price of what a pass builds and the cost tables).
 - `config/`: settings. `config/setups/registry.json` names the setups and the default one; `config/setups/ercot_2018.yaml` holds every value of ERCOT in 2018; `areas.yaml`, `units.yaml`, `runtime.yaml` and `scan.yaml` hold for every setup. Copy `config/local.yaml.example` to `config/local.yaml` and set the paths of your machine; `config/local.yaml` is not tracked.
-- `inputs/`: small sourced tables (zone codes of the SMART-DS load shape names, state FIPS codes).
+- `inputs/`: small sourced tables (zone codes of the SMART-DS load shape names, state FIPS codes, the price file).
 - `tests/regression/`: tests, run with pytest. No test touches the network.
 - `docs/`: method notes and the reference pages: [file map](docs/file-map.md), [configuration](docs/configuration.md), [adapting to another balancing area](docs/adapting.md) and [glossary](docs/glossary.md). The frame procedure for any balancing area, with the EIA-861 veto and its lookups, is in [docs/frame_procedure.md](docs/frame_procedure.md).
 
@@ -48,6 +48,10 @@ Each group of feeders has one real feeder as its representative, picked from the
 | Run feeders | `uv run python -m dxsew.runs.cases` | [runs.md](docs/runs.md) |
 | One coupling case | `uv run python -m dxsew.runs.coupling` | [coupling.md](docs/coupling.md) |
 | Settings of a pass under one strategy | `uv run python -m dxsew.runs.strategy --strategy <name> --base-settings <folder> --runs-root <folder> --out <folder>` | [strategies.md](docs/strategies.md) |
+| Tables of a pass | `uv run python -m dxsew.runs.collect --stamp <stamp> --name <pass> --runs-root <folder> --batch <batch csv>` | [passes.md](docs/passes.md) |
+| Substation check of a pass | `uv run python -m dxsew.assembly.substation_check --stamp <stamp> --name <pass> --curves <pass_curves csv> --ratings <csv> --real-load <parquet> --representatives <parquet> --groups <parquet>` | [substation_check.md](docs/substation_check.md) |
+| Price file | `uv run python -m dxsew.costs.prices` | [costs.md](docs/costs.md) |
+| Costs of the passes | `uv run python -m dxsew.costs.tables --stamp <stamp> --strategy <strategy>=<pass> --weights <representatives_real parquet>` | [costs.md](docs/costs.md) |
 | Year curves and days | `uv run python -m dxsew.curves.year` | [curves.md](docs/curves.md) |
 | Fit target | `uv run python -m dxsew.fit.target` | [fit_target.md](docs/fit_target.md) |
 | Fit and sector factors | `uv run python -m dxsew.fit.weights` | [fit.md](docs/fit.md) |
