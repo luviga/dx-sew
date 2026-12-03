@@ -8,3 +8,17 @@ eulp_metadata_root: D:/lvg/eulp_metadata
 coupling_repo: D:/dxsew_build/coupling
 # The Python interpreter that runs the coupling.
 coupling_python: C:/path/to/coupling/python.exe
+# A clone of eulp-weather-events at the commit of config/weather_pin.yaml.
+weather_repo: C:/path/to/eulp-weather-events
+# An interpreter with the package installed from that clone.
+weather_python: C:/path/to/weather/python.exe
+# Folders of NOAA Global Hourly files, each as <year>/<station>.csv.
+weather_noaa_dirs: [C:/path/to/noaa]
+# Folder of the NREL county weather files of the businesses.
+weather_county_weather_dir: C:/path/to/county_weather
+# Baseline metadata file of the homes, the one in the base metadata folder.
+weather_res_meta: C:/path/to/homes_baseline_metadata.csv
+# Baseline metadata file of the businesses, the one in the base metadata folder.
+weather_com_meta: C:/path/to/businesses_baseline_metadata.csv
+# Folder of the homes' metadata files of the upgrades other than 0.
+weather_res_upgrade_meta_dir: C:/path/to/homes_upgrade_metadata

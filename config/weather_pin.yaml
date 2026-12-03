@@ -1,0 +1,8 @@
+# The one commit of luviga/eulp-weather-events that dx-sew runs. The package
+# recomputes the heating and cooling of the building files for the days of a
+# named weather event. dxsew.runs.weather checks this pin before every
+# injection and stops when the package clone (weather_repo of
+# config/local.yaml) is at another commit or has local changes. The pin moves
+# only by a recorded decision (docs/weather.md).
+repository: https://github.com/luviga/eulp-weather-events
+commit: c22ff06d3133ae911d2c634890577945c3386b57

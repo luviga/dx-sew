@@ -29,6 +29,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `config/scan.yaml` | Terms the scan test bans from strings in code | `tests/regression/test_no_data_in_code.py` |
 | `config/sources.yaml` | Every URL the code downloads, with where it was found | `dxsew.sources` |
 | `config/coupling_pin.yaml` | Repository and commit of DeltaE/dss-eulp-coupling | `dxsew.runs.coupling` |
+| `config/weather_pin.yaml` | Repository and commit of luviga/eulp-weather-events | `dxsew.runs.weather` |
 | `config/local.yaml.example` | Template of `config/local.yaml` | people |
 
 ### inputs/
@@ -73,6 +74,8 @@ Every tracked file of the repository and every kind of generated file, with what
 | `dxsew/runs/settings.py` | Settings folder and cases of staged substations | `<out>/coupling_settings_<stamp>/`, `<out>/cases_<stamp>/` |
 | `dxsew/runs/cases.py` | Run feeders alone: staging, alone trees, settings, cases, dry run | `<smart_ds_base>/<runs.*_folder>/`, `<out>/` |
 | `dxsew/runs/coupling.py` | Pin check and runs of the coupling | the log file given |
+| `dxsew/runs/weather.py` | Event release of one named weather event: pins, names, metadata folders, the injection job, event settings folder | `<eulp_metadata_root>/<event metadata folders>/`, `<parquet root>/<event download folders>/`, `<settings folder>_<event>/`, `<out>/weather_<event>_<stamp>.csv`, `.json`, `weather_job_<event>_<stamp>.json`, `dry_run_weather_<event>_<stamp>.txt` |
+| `dxsew/runs/weather_job.py` | The injection job, run by the interpreter of the weather package: one `inject_folder` call per sector and upgrade | the event download folders, `<out>/weather_job_<event>_<stamp>.csv` |
 | `dxsew/runs/trial.py` | Settings folders and cases of the trial, one set per pass; dry runs | `<out>/coupling_settings_trial_<pass>_<stamp>/`, `<out>/cases_trial_<pass>_<stamp>/`, `<out>/trial_cases_<stamp>.csv` |
 | `dxsew/runs/batch.py` | Batches of coupling calls under schedule C | `<out>/batch_<name>_<stamp>.csv`, `batch_<name>_<stamp>_machine.csv`, per-call logs |
 | `dxsew/runs/results.py` | Feeder results of the trial's power flows | `<out>/trial_feeders_<stamp>.csv` |
@@ -93,6 +96,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `docs/error_curve.md` | Sample order, match list, error curve, bootstrap band and stop rule (decision K80) |
 | `docs/runs.md` | Run feeders alone through the coupling |
 | `docs/coupling.md` | The coupling pin and how it is run |
+| `docs/weather.md` | Event releases: the weather adapter, its pin, the order of a batch, its limits |
 | `docs/curves.md` | Year curves and common days |
 | `docs/trial.md` | The power-flow trial: cases, passes, settings, schedule C, batch table |
 | `docs/assembly.md` | Substation ratings, baseline assembly, loading, apartment bands, check set |
@@ -103,6 +107,8 @@ Every tracked file of the repository and every kind of generated file, with what
 ### tests/regression/
 
 One test file per module or step, run with `uv run pytest`: `test_ba.py`, `test_config.py`, `test_coupling.py`, `test_curves.py`, `test_dss.py`, `test_features.py`, `test_fit.py`, `test_fit_target.py`, `test_frame_veto.py`, `test_geo.py`, `test_groups.py`, `test_import.py`, `test_names.py`, `test_representatives.py`, `test_representatives_scout.py`, `test_runs.py`, `test_sample.py`, `test_sample_order.py`, `test_error_curve.py`, `test_real_load.py`, `test_settings.py`, `test_trust.py`, `test_veto.py`, `test_batch.py`, `test_trial.py`, and `test_no_data_in_code.py`, the scan that fails if any `.py` file of `dxsew/` holds data.
+
+`tests/regression/test_weather.py` covers the weather adapter (`dxsew/runs/weather.py`, `dxsew/runs/weather_job.py`). It runs with the other test files and needs no weather package.
 
 ## Generated files
 
@@ -135,6 +141,9 @@ Every name carries the UTC stamp of its run (`<stamp>`, `YYYYMMDDTHHMMSSZ`) exce
 | `<out>/staging_runs_<stamp>.csv`, `checks_runs_`, `name_map_runs_`, `runs_`, `dry_run_runs_<stamp>.txt` | `cases` | people |
 | `<out>/coupling_settings_runs_<stamp>/`, `<out>/cases_runs_<stamp>/` | `cases` | `runs.coupling`, `curves.year` (copied into each run folder) |
 | runs folder of the coupling (`runs_root`) | the coupling | `curves.year` |
+| `<eulp_metadata_root>/<event metadata folders>/`, `<parquet root>/<event download folders>/` | `runs.weather` (metadata copies), `runs.weather_job` (building files) | the coupling, in the event runs |
+| `<settings folder>_<event>/` | `runs.weather` | `runs.coupling`, `runs.batch` (the event runs) |
+| `<out>/weather_<event>_<stamp>.csv`, `weather_<event>_<stamp>.json`, `weather_job_<event>_<stamp>.json`, `.csv`, `.log`, `dry_run_weather_<event>_<stamp>.txt` | `runs.weather`, `runs.weather_job` | people |
 | `<out>/curves_<stamp>/curves_check.csv`, `timestamps.csv`, `feeder_curves.parquet`, `strata.csv`, `stratum_curves.parquet`, `feeder_peaks.csv`, `common_days.csv`, `given_days_A_<stamp>.csv`, `given_days_B_<stamp>.csv` | `curves.year` | `fit.weights` (curves), `representatives` and `representatives_scout` (head start, feeder curves), `error_curve` (feeder curves), the coupling (given days) |
 | `<out>/coupling_settings_trial_<pass>_<stamp>/`, `<out>/cases_trial_<pass>_<stamp>/`, `trial_cases_<stamp>.csv`, `dry_run_trial_<pass>_<case>_<stamp>.txt` | `runs.trial` | `runs.batch`, the coupling, `curves.mix`, `runs.results` |
 | `<out>/batch_<name>_<stamp>.csv`, `batch_<name>_<stamp>_machine.csv` | `runs.batch` | `runs.results`, people |

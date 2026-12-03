@@ -46,6 +46,7 @@ Each group of feeders has one real feeder as its representative, picked from the
 | Real load, weights of record and number of representatives | `uv run python -m dxsew.frame.real_load --stamp <stamp> --features-stamp <stamp> --representatives-stamp <stamp> --curves <feeder_curves.parquet> --sample <csv>` | [representatives.md](docs/representatives.md) |
 | Substation ratings and assembly | `uv run python -m dxsew.assembly.substations ratings`, `uv run python -m dxsew.assembly.substations assemble` | [assembly.md](docs/assembly.md) |
 | Run feeders | `uv run python -m dxsew.runs.cases` | [runs.md](docs/runs.md) |
+| Event release of a weather event | `uv run python -m dxsew.runs.weather --settings <folder> --case <case.yaml> --event <name> --runs-root <folder> --stamp <stamp>` | [weather.md](docs/weather.md) |
 | One coupling case | `uv run python -m dxsew.runs.coupling` | [coupling.md](docs/coupling.md) |
 | Year curves and days | `uv run python -m dxsew.curves.year` | [curves.md](docs/curves.md) |
 | Fit target | `uv run python -m dxsew.fit.target` | [fit_target.md](docs/fit_target.md) |

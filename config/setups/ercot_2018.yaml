@@ -332,6 +332,72 @@ runs:
     # 14-day windows cover those cases and are set per job with this key.
     horizon_days: 1
 
+weather_injection:
+  # Event releases: copies of the base releases whose heating and cooling are
+  # recomputed for the days of one named weather event by the package
+  # luviga/eulp-weather-events at the commit of config/weather_pin.yaml
+  # (dxsew.runs.weather). Method note: docs/weather.md.
+  # Settings of the package without the event, which each injection names
+  # with --event. The keys and their meaning are in the package README at the
+  # pinned commit, section "Settings":
+  # https://github.com/luviga/eulp-weather-events/blob/c22ff06d3133ae911d2c634890577945c3386b57/README.md#L67-L95
+  # They are written out so that the runs do not depend on the package default.
+  settings:
+    window: null
+    placement: "same_dates"
+    temperature_source: "noaa_stations"
+    gap_fill: "interpolate_then_nearest"
+  # Name of an event release: the base release name, an underscore and the
+  # event name.
+  release_name: "{release}_{event}"
+  # The coupling's current release of each sector, as OEDI year folder and
+  # release name. Its metadata and download folders carry no release in their
+  # names:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/pipeline_utils.py#L931-L932
+  current_releases:
+    residential: [2024, "resstock_tmy3_release_2"]
+    commercial: [2024, "comstock_amy2018_release_1"]
+  # OEDI year folder of a release whose settings name none, the coupling's
+  # default:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/pipeline_utils.py#L931-L940
+  release_year: 2024
+  # Metadata folder of each sector under eulp_metadata_root, read by the
+  # coupling's phase 1. {suffix} is empty for the current release:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/1_data_provenance/config/workflow.yaml#L5-L14
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/1_data_provenance/src/eulp_metadata/build.py#L132-L157
+  metadata_folder:
+    residential: "Metadata_{state}_Residential{suffix}"
+    commercial: "Metadata_{state}_Commercial{suffix}"
+  # Download folder of each sector under the coupling's parquet root, written
+  # by its phase 5a and read by its phases 5b and 5d. {date} is the donor's
+  # eulp_download_date:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/pipeline_utils.py#L951-L957
+  download_folder:
+    residential: "parquet_residential_short_{date}_{state}{suffix}"
+    commercial: "parquet_commercial_{date}_comm_{state}{suffix}"
+  # Ending of both folder names for a release other than the current one:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/pipeline_utils.py#L943-L948
+  suffix: "_{year}_{release}"
+  # Metadata file of one upgrade of the homes, in the folder
+  # weather_res_upgrade_meta_dir of config/local.yaml. NREL publishes it under
+  # this name in the folder metadata_and_annual_results/by_state/state=<state>/parquet/ of
+  # https://oedi-data-lake.s3.amazonaws.com/nrel-pds-building-stock/end-use-load-profiles-for-us-building-stock/2024/resstock_amy2018_release_2/
+  # and the package reads it for homes on an upgrade other than 0:
+  # https://github.com/luviga/eulp-weather-events/blob/c22ff06d3133ae911d2c634890577945c3386b57/src/eulp_weather_events/inject.py#L285-L294
+  res_upgrade_meta_file: "{state}_upgrade{upgrade:02d}_metadata_and_annual_results.parquet"
+  # County weather file of the businesses, in the folder
+  # weather_county_weather_dir of config/local.yaml. {year} is the setup's
+  # year. NREL publishes the files in the folder weather/amy2018/ of
+  # https://oedi-data-lake.s3.amazonaws.com/nrel-pds-building-stock/end-use-load-profiles-for-us-building-stock/2024/comstock_amy2018_release_1/
+  # and the package reads them by this name:
+  # https://github.com/luviga/eulp-weather-events/blob/c22ff06d3133ae911d2c634890577945c3386b57/src/eulp_weather_events/inject.py#L316-L322
+  county_weather_file: "{county}_{year}.csv"
+  pool_assumption: "ASSUMPTION: the package's forests are trained, for each sector and upgrade, on every building file in the run's download folder at once, because the package trains them on all buildings passed in one call and a call with few buildings trains weaker forests (eulp-weather-events README, section Pooled pieces, https://github.com/luviga/eulp-weather-events/blob/c22ff06d3133ae911d2c634890577945c3386b57/README.md#L61-L62). Every case of a batch therefore finishes phase 5a before the injection, and a case added later needs the injection to be run again."
+  # Upgrades the coupling downloads:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/5a_eulp_downloads/download_parquets_residential_impl.py#L45
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/5a_eulp_downloads/download_parquets_commercial_impl.py#L41
+  upgrades_assumption: "ASSUMPTION: every upgrade the coupling downloads is injected, homes 0, 1, 2 and 4 and businesses 0, 1, 2, 3, 8, 9, 19 and 20, so that no building file of an event release keeps base-year weather on the event days. The package's hold-out test covers homes on upgrades 0, 1, 2 and 4 and businesses on upgrades 0, 1 and 2 (eulp-weather-events, validation/holdout_run.py, https://github.com/luviga/eulp-weather-events/blob/c22ff06d3133ae911d2c634890577945c3386b57/validation/holdout_run.py#L1-L8); businesses on upgrades 3, 8, 9, 19 and 20 use the same rules untested."
+
 curves:
   # Year curves of the run feeders and common days (K48 with K60, K66, K67).
   # Method note: docs/curves.md. Files of the coupling's workspace at its pin
