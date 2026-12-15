@@ -95,8 +95,18 @@ def test_write_strategy_writes_a_complete_folder_that_differs_from_the_base_as_s
     assert sorted(path.name for path in folder.iterdir()) == [
         "defaults.yaml", "given_days.csv", "growth.yaml", "local.yaml", "pipeline_config.yaml",
         "topology_registry.yaml"]
+    assert strategy.COPIED_FILES == ("topology_registry.yaml", "given_days.csv")
     for name in strategy.COPIED_FILES:
         assert (folder / name).read_bytes() == (base / name).read_bytes()
+    growth_base = (base / "growth.yaml").read_text(encoding="utf-8")
+    growth = (folder / "growth.yaml").read_text(encoding="utf-8")
+    assert growth.startswith(growth_base) and "# a comment that is kept" in growth
+    rates = settings["growth_rates"]
+    assert yaml.safe_load(growth) == {
+        **yaml.safe_load(growth_base), "case": rates["case"],
+        "rates": {quantity: float(rate["rate_percent"]) for quantity, rate in
+                  strategy.growth_settings(settings)["rates"].items()}}
+    assert list(yaml.safe_load(growth)["rates"]) == list(rates["table"]["quantities"])
     local = yaml.safe_load((folder / "local.yaml").read_text(encoding="utf-8"))
     assert local == {**LOCAL, "runs_root": runs_root.as_posix()}
     pipeline = yaml.safe_load((folder / "pipeline_config.yaml").read_text(encoding="utf-8"))
@@ -106,11 +116,15 @@ def test_write_strategy_writes_a_complete_folder_that_differs_from_the_base_as_s
     assert written["mixes"].parent == out and written["mixes"].suffix == ".yaml"
     assert yaml.safe_load(written["mixes"].read_text(encoding="utf-8")) == strategy.mixes(settings, "flex_limit")
     record = json.loads(written["record"].read_text(encoding="utf-8"))
-    assert record["assumptions"] == {
+    assert {key: text for key, text in record["assumptions"].items() if not key.startswith("growth_rates.")} == {
         "adoption.levels_assumption": settings["adoption"]["levels_assumption"],
         "strategies.cases.flex_limit.strategy_assumption":
             settings["strategies"]["cases"]["flex_limit"]["strategy_assumption"],
     }
+    assert record["assumptions"] == strategy.sentences(settings, "flex_limit")
+    assert record["growth_rates"] == strategy.growth_settings(settings)
+    assert record["growth_rates"]["division"] == rates["division"]
+    assert record["growth_rates"]["table_file"] == rates["table_file"]
     assert record["storage_view"] == "feeder" and record["heat_pump_group"] == "dm"
 
 

@@ -83,6 +83,7 @@ SETUP_KEYS = {
                     "power_flow_cap", "report_gains", "bootstrap_draws", "band"},
     "adoption": {"source", "no_heat_pump_group", "heat_pump_groups", "seed_keys", "seed", "levels"},
     "strategies": {"source", "cases"},
+    "growth_rates": {"source", "division", "division_source", "case", "sensitivity_cases", "table_file", "table"},
     "passes": {"source", "growth_folder", "catalog_file", "customers_summary_file", "instantiation_folder",
                "built_summary_file", "heating_file", "heating_summary_file", "building_count_prefix",
                "circuit_data_folder", "items_file", "rounds_file", "line_table_file", "hosts_file", "cars_file",

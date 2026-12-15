@@ -29,3 +29,39 @@ disco_cost_database:
   found_on: https://github.com/NatLabRockies/disco/blob/d95fa671918f3b19181d76ffff52e53569525462/disco/extensions/upgrade_simulation/upgrades/Generic_DISCO_cost_database_v2.xlsx
   found_via: NREL DISCO documentation, Upgrade Cost Analysis (https://natlabrockies.github.io/disco/analysis-workflows/upgrade-cost-analysis.html)
   retrieved: 2026-12-01
+aeo2026_table4_low:
+  url: https://www.eia.gov/outlooks/aeo/excel/sidecases/lowmacro/aeotab4.xlsx
+  found_on: https://www.eia.gov/outlooks/aeo/tables_side_xls.php
+  found_via: Annual Energy Outlook 2026, Projections Tables for Side Cases, Low economic growth, Table 4. Residential Sector Key Indicators and Consumption
+  retrieved: 2026-12-15
+aeo2026_table5_low:
+  url: https://www.eia.gov/outlooks/aeo/excel/sidecases/lowmacro/aeotab5.xlsx
+  found_on: https://www.eia.gov/outlooks/aeo/tables_side_xls.php
+  found_via: Annual Energy Outlook 2026, Projections Tables for Side Cases, Low economic growth, Table 5. Commercial Sector Indicators and Consumption
+  retrieved: 2026-12-15
+aeo2026_table4_moderate:
+  url: https://www.eia.gov/outlooks/aeo/excel/aeotab4.xlsx
+  found_on: https://www.eia.gov/outlooks/aeo/tables_ref.php
+  found_via: Annual Energy Outlook 2026, Counterfactual Baseline Case Projections Tables, Table 4. Residential Sector Key Indicators and Consumption
+  retrieved: 2026-12-15
+aeo2026_table5_moderate:
+  url: https://www.eia.gov/outlooks/aeo/excel/aeotab5.xlsx
+  found_on: https://www.eia.gov/outlooks/aeo/tables_ref.php
+  found_via: Annual Energy Outlook 2026, Counterfactual Baseline Case Projections Tables, Table 5. Commercial Sector Indicators and Consumption
+  retrieved: 2026-12-15
+aeo2026_table4_high:
+  url: https://www.eia.gov/outlooks/aeo/excel/sidecases/highmacro/aeotab4.xlsx
+  found_on: https://www.eia.gov/outlooks/aeo/tables_side_xls.php
+  found_via: Annual Energy Outlook 2026, Projections Tables for Side Cases, High economic growth, Table 4. Residential Sector Key Indicators and Consumption
+  retrieved: 2026-12-15
+aeo2026_table5_high:
+  url: https://www.eia.gov/outlooks/aeo/excel/sidecases/highmacro/aeotab5.xlsx
+  found_on: https://www.eia.gov/outlooks/aeo/tables_side_xls.php
+  found_via: Annual Energy Outlook 2026, Projections Tables for Side Cases, High economic growth, Table 5. Commercial Sector Indicators and Consumption
+  retrieved: 2026-12-15
+aeo2026_series:
+  url: https://www.eia.gov/opendata/bulk/AEO2026.zip
+  found_on: https://www.eia.gov/opendata/bulkfiles.php
+  found_via: EIA Open Data, Bulk Download Facility, Annual Energy Outlook 2026 (the list of the files is https://api.eia.gov/bulk/manifest.txt)
+  documentation: https://www.eia.gov/opendata/
+  retrieved: 2026-12-15
