@@ -185,6 +185,28 @@ Event releases, the building files of one named weather event, command `dxsew.ru
 | `assumptions` | The three ASSUMPTION texts of K71 the run fills |
 | `sources` | Source texts of E, N_model and N_frame, written to the outputs |
 
+### `buildings`
+
+Read by `dxsew.fit.buildings` (decision K111). Method note: [buildings.md](buildings.md).
+
+| Key | Meaning |
+|---|---|
+| `seed` | Seed of the run of record, the coupling's `random_seed`; `--seed` gives another |
+| `spread_seeds` | Seeds of the runs that show how far the choice moves with the seed |
+| `season` | Season folder of a case whose workspace is read |
+| `workspace_files` | Files of a case's workspace: the match file of each sector (`matches`), the monthly averages of the load shapes (`shape_averages`), the shape table and the recipe of phase 5b |
+| `subset` | The sample of a matched set the search chooses from: `minimum` buildings or the shape's customers, whichever is larger, capped by the set's size, drawn with `seed` |
+| `start_buildings` | Buildings a load shape starts from before the search, at most |
+| `sector_folders` | Folder of each sector's building files under `building_files_root` |
+| `building_file` | File name of one building in its sector folder, with `{bldg_id}` |
+| `metadata` | Per sector the baseline metadata file under `eulp_metadata_root` and its yearly electricity column (`annual_kwh_column`); for businesses also the state column, read for the setup's state |
+| `heating` | Heating classes of the homes: the two metadata columns (`fuel_column`, `type_column`), the classes in order with the fuel and type each one states (`classes`), the reference mix (`reference`: the two table URLs, the published million homes and the quantities each class is made of) and the largest gap allowed between a weighted share and its reference (`tolerance`) |
+| `diversity_share` | Largest share of a load shape's customers on one building, as text; the cap is its product with the customers, rounded up |
+| `minimum_gain` | Share of the target's sum of squares a move must gain to be made |
+| `time_limit_s` | Seconds after which a search stops |
+| `holdout_months` | Months left out of the fit by `--holdout`, and the months whose peak errors every run reports |
+| `series_name`, `holdout_suffix` | Folder name of a run with `{seed}`, and the ending a hold-out run adds |
+
 ### `trust`
 
 | Key | Meaning |
@@ -401,6 +423,7 @@ The costs of what a pass builds (decisions K87 to K92), commands `dxsew.costs.pr
 | `data_root` | The workspace: downloads and generated files, outside the repository |
 | `smart_ds_base` | SMART-DS root of the machine, as in the coupling |
 | `eulp_metadata_root` | Root of the EULP building metadata |
+| `building_files_root` | Folder of the building files `dxsew.fit.buildings` reads, one folder per sector (`buildings.sector_folders`); needed by that command only |
 | `coupling_repo` | Clone of the coupling at its pin |
 | `coupling_python` | Interpreter that runs the coupling |
 | `weather_repo` | Clone of eulp-weather-events at the commit of `config/weather_pin.yaml` |
