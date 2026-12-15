@@ -27,7 +27,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `config/units.yaml` | Unit conversions and calendar facts | `dxsew.config.load_units` and the modules that convert |
 | `config/runtime.yaml` | Retries, timeouts, chunk sizes, worker counts, print widths, key names | `dxsew.config.load_runtime` |
 | `config/scan.yaml` | Terms the scan test bans from strings in code | `tests/regression/test_no_data_in_code.py` |
-| `config/sources.yaml` | Every URL the code downloads, with where it was found | `dxsew.sources`, `dxsew.costs.prices`, `dxsew.costs.list_prices` |
+| `config/sources.yaml` | Every URL the code downloads, with where it was found | `dxsew.sources`, `dxsew.costs.prices`, `dxsew.costs.list_prices`, `dxsew.runs.growth_rates` |
 | `config/coupling_pin.yaml` | Repository and commit of DeltaE/dss-eulp-coupling | `dxsew.runs.coupling` |
 | `config/weather_pin.yaml` | Repository and commit of luviga/eulp-weather-events | `dxsew.runs.weather` |
 | `config/local.yaml.example` | Template of `config/local.yaml` | people |
@@ -41,6 +41,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `inputs/disco_prices.csv` | Rows of the NREL DISCO generic cost table that a built item can take, each with its price, unit, permalink, sheet and row | `dxsew.costs.prices` (main) | `dxsew.costs.items`, `dxsew.costs.tables`, `dxsew.costs.repair` |
 | `inputs/nlr_transformer_prices.csv` | Rows of the transformer table of NLR's Distribution Asset and Cost Database (https://doi.org/10.7799/17402408, Creative Commons Attribution 4.0), each with its phases, kVA, primary voltage, mounting, list price and source | `dxsew.costs.list_prices` (main) | `dxsew.costs.items`, `dxsew.costs.tables`, `dxsew.costs.repair` |
 | `inputs/nlr_transformer_prices_NOTICE.txt` | NLR's data notice (https://data.nlr.gov/node/339/license), word for word under the title, authors, DOI and pages of the database, which goes with every copy of `inputs/nlr_transformer_prices.csv` | by hand from the page named in it | people |
+| `inputs/aeo2026_growth_rates.csv` | Yearly growth rates of the four quantities of the coupling's growth file, for the nation and each census division in three cases of the Annual Energy Outlook 2026, each with its values, file, sheet and cells | `dxsew.runs.growth_rates` (main) | `dxsew.runs.strategy` |
 
 ### dxsew/
 
@@ -84,7 +85,8 @@ Every tracked file of the repository and every kind of generated file, with what
 | `dxsew/runs/trial.py` | Settings folders and cases of the trial, one set per pass; dry runs | `<out>/coupling_settings_trial_<pass>_<stamp>/`, `<out>/cases_trial_<pass>_<stamp>/`, `<out>/trial_cases_<stamp>.csv` |
 | `dxsew/runs/batch.py` | Batches of coupling calls under schedule C | `<out>/batch_<name>_<stamp>.csv`, `batch_<name>_<stamp>_machine.csv`, per-call logs |
 | `dxsew/runs/results.py` | Feeder results of the trial's power flows | `<out>/trial_feeders_<stamp>.csv` |
-| `dxsew/runs/strategy.py` | Settings folder and mixes file of one strategy | `<folder given>/settings_<strategy>/`, `mixes_<strategy>.yaml`, `strategy_<strategy>.json` |
+| `dxsew/runs/strategy.py` | Settings folder and mixes file of one strategy; the growth file of a pass with the rates of the area's census division | `<folder given>/settings_<strategy>/`, `mixes_<strategy>.yaml`, `strategy_<strategy>.json` |
+| `dxsew/runs/growth_rates.py` | The table of growth rates from the workbooks and the bulk file of the Annual Energy Outlook; the rates of one region and case | `inputs/aeo2026_growth_rates.csv` |
 | `dxsew/runs/collect.py` | Tables of a pass: circuits, head curves, built quantities, built items, customers, summary | `<out>/pass_<table>_<pass>_<stamp>.csv` |
 | `dxsew/assembly/substation_check.py` | Peak of every substation and the transformer units it needs, per pass and mix | `<out>/substation_check_<pass>_<stamp>.csv`, `substation_ratios_<stamp>.csv`, the two gate tables |
 | `dxsew/costs/prices.py` | The price file from the DISCO workbook; the row of a line and of a transformer; the voltage class and the median list price of a transformer | `inputs/disco_prices.csv` |
@@ -114,6 +116,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `docs/curves.md` | Year curves and common days |
 | `docs/trial.md` | The power-flow trial: cases, passes, settings, schedule C, batch table |
 | `docs/strategies.md` | Adoption levels, strategies and the settings of a pass (decisions K89 and K91) |
+| `docs/growth.md` | Growth rates by census division: the four rates, what the Annual Energy Outlook publishes by division, the rule of a division, the table of rates and the growth file of a pass (decision K110) |
 | `docs/passes.md` | The tables of a pass and the checks across passes (decision K91) |
 | `docs/substation_check.md` | The substation check: summed curves, peak, transformer units (decision K90) |
 | `docs/costs.md` | The price files, the three settings, the price of an item, present values, the dollar year of the DISCO table, the repair, the cost tables and the known limitations (decisions K87 to K92 and K113 to K116) |
@@ -125,7 +128,7 @@ Every tracked file of the repository and every kind of generated file, with what
 
 ### tests/regression/
 
-One test file per module or step, run with `uv run pytest`: `test_ba.py`, `test_config.py`, `test_coupling.py`, `test_curves.py`, `test_dss.py`, `test_features.py`, `test_fit.py`, `test_fit_target.py`, `test_frame_veto.py`, `test_geo.py`, `test_groups.py`, `test_import.py`, `test_names.py`, `test_representatives.py`, `test_representatives_scout.py`, `test_runs.py`, `test_sample.py`, `test_sample_order.py`, `test_error_curve.py`, `test_real_load.py`, `test_settings.py`, `test_trust.py`, `test_veto.py`, `test_batch.py`, `test_trial.py`, `test_strategy.py`, `test_collect.py`, `test_substation_check.py`, `test_costs.py`, `test_cost_settings.py`, `test_buildings.py`, and `test_no_data_in_code.py`, the scan that fails if any `.py` file of `dxsew/` holds data.
+One test file per module or step, run with `uv run pytest`: `test_ba.py`, `test_config.py`, `test_coupling.py`, `test_curves.py`, `test_dss.py`, `test_features.py`, `test_fit.py`, `test_fit_target.py`, `test_frame_veto.py`, `test_geo.py`, `test_groups.py`, `test_import.py`, `test_names.py`, `test_representatives.py`, `test_representatives_scout.py`, `test_runs.py`, `test_sample.py`, `test_sample_order.py`, `test_error_curve.py`, `test_real_load.py`, `test_settings.py`, `test_trust.py`, `test_veto.py`, `test_batch.py`, `test_trial.py`, `test_strategy.py`, `test_growth_rates.py`, `test_collect.py`, `test_substation_check.py`, `test_costs.py`, `test_cost_settings.py`, `test_buildings.py`, and `test_no_data_in_code.py`, the scan that fails if any `.py` file of `dxsew/` holds data.
 
 `tests/regression/test_weather.py` covers the weather adapter (`dxsew/runs/weather.py`, `dxsew/runs/weather_job.py`). It runs with the other test files and needs no weather package.
 
