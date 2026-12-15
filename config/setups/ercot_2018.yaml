@@ -4,7 +4,8 @@
 # source or its ASSUMPTION sentence. A key <key>_assumption holds the
 # ASSUMPTION sentence of <key> or of the step it names. Keys:
 # docs/configuration.md. Method notes: docs/texas_sample.md, docs/groups.md,
-# docs/curves.md, docs/fit_target.md, docs/fit.md, docs/representatives.md.
+# docs/curves.md, docs/fit_target.md, docs/fit.md, docs/buildings.md,
+# docs/representatives.md.
 
 setup_id: "ercot_2018"
 # Name of the area in config/areas.yaml; the loader checks that the area's
@@ -535,6 +536,141 @@ fit:
     E: "stratum_curves.parquet of dxsew.texas.curves: the sector's end-use columns summed over strata and all 15-minute points, times 0.25 h, divided by 1,000"
     N_model: "typical-feeder table (customers over run_feeder_customers of each group) times the run feeder's sector customers in the features file"
     N_frame: "features file: the sector's customers summed over the frame feeders"
+
+buildings:
+  # Choice of each customer's building inside the matched set of its load
+  # shape, fitted to the area's hourly load (decision K111), read by
+  # dxsew.fit.buildings. Method note: docs/buildings.md.
+  # Seed of the run of record: random_seed of pipeline_config.yaml of
+  # DeltaE/dss-eulp-coupling, the seed that sample.seed and adoption.seed record:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/0d0a6a0980d177d9edde2470382998c96225e9a6/pipeline_config.yaml#L2
+  seed: 555
+  # Seeds of the runs that show how far the choice moves with the seed.
+  spread_seeds: [1, 2, 3]
+  spread_seeds_assumption: "ASSUMPTION: three more runs, with seeds 1, 2 and 3, show how far the choice and its fit move with the seed. Three runs show a spread; no list of record is taken from them."
+  # Season folder of a case whose workspace is read: <case>/<season>/workspace.
+  season: "summer"
+  season_assumption: "ASSUMPTION: each case is read from its summer workspace, the season dx-sew reads the year curves from. The matched sets of phase 3 are taken to be the same in every season of a case; the step does not check it."
+  # Files of a case's workspace, written by the coupling (v1.3.0). The matched
+  # sets, one row per load shape (Source_File, Matched_Buildings), and the
+  # monthly averages of each load shape that phase 3 matches on (line 314):
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/0d0a6a0980d177d9edde2470382998c96225e9a6/3_tolerance_matching/match_smartds_parquets_impl.py#L342-L351
+  # The shape table (one row per load shape of a feeder with the building
+  # phase 5b gave it and its customers, REAL_LOAD_COUNT) and the recipe:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/0d0a6a0980d177d9edde2470382998c96225e9a6/5b_profile_generation/scale_feeder_curves_impl.py#L119-L131
+  workspace_files:
+    matches:
+      res: "3_tolerance_matching/df_res_matches_out_TX.csv"
+      com: "3_tolerance_matching/df_com_matches_out_TX.csv"
+    shape_averages: "3_tolerance_matching/review_parquet_matches.csv"
+    shape_table: "5b_profile_generation/TX_parquet_and_bldgs.csv"
+    recipe: "5b_profile_generation/TX_required_parquets_per_feeder.csv"
+  shape_energy_assumption: "ASSUMPTION: the yearly energy of a load shape, written beside each chosen building for review, is the sum over the months of its Monthly_Average times the hours of the month in the setup's year, with Monthly_Average read as kW. The search does not use it."
+  # The buildings the search chooses from: a sample of each load shape's
+  # matched set, of min(size of the set, max(minimum, customers of the shape))
+  # buildings, drawn once with this seed and the same for every run. The
+  # building of the shape table is always in the sample.
+  subset:
+    minimum: 10
+    seed: 0
+  subset_assumption: "ASSUMPTION: the search chooses among a sample of each load shape's matched set and not the whole set, so that the building files to hold stay within what one machine stores. The sample has min(size of the set, max(10, customers of the shape)) buildings: ten give a shape with few customers room for its customers to differ, and as many buildings as customers let every customer of a large shape have its own. It is drawn once with seed 0, so every run and every seed chooses from the same buildings, and it always holds the building phase 5b gave the shape."
+  # Buildings a load shape starts from before the search (the start spreads
+  # the shape's customers over at most this many buildings of its sample).
+  start_buildings: 20
+  start_buildings_assumption: "ASSUMPTION: the search starts from at most 20 buildings per load shape, the customers spread over them as evenly as whole numbers allow, and the homes drawn by heating class so that the weighted mix starts at the reference. Twenty is the middle of the three starts tried when the method was chosen (5, 20 and one building per customer); the search moves customers afterwards, so the start sets where it begins and not what it may reach."
+  # Folder of each sector's building files under building_files_root of
+  # config/local.yaml: the coupling's download folders of phase 5a
+  # (eulp_parquet_folder, with the donor's download date and release):
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/pipeline_utils.py#L951-L957
+  sector_folders:
+    res: "parquet_residential_short_20250330_TX_2024_resstock_amy2018_release_2"
+    com: "parquet_commercial_20250330_comm_TX"
+  # File of one building in its sector folder, the name phase 5a writes for
+  # upgrade 0 (the baseline), "<bldg>-<up>.parquet":
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/5a_eulp_downloads/download_parquets_residential_impl.py#L189
+  building_file: "{bldg_id}-0.parquet"
+  # Baseline metadata of each sector under eulp_metadata_root of
+  # config/local.yaml, and the column of a building's yearly electricity in
+  # kWh, the one phase 3 matches on (ANNUAL_KWH_COL, decision K105):
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/0d0a6a0980d177d9edde2470382998c96225e9a6/3_tolerance_matching/match_smartds_parquets_impl.py#L55-L56
+  # The homes file is the ResStock 2024 release 2 run on actual meteorological
+  # year 2018 weather, the release of runs.pipeline_override (decision K22):
+  # https://oedi-data-lake.s3.amazonaws.com/nrel-pds-building-stock/end-use-load-profiles-for-us-building-stock/2024/resstock_amy2018_release_2/
+  # The businesses file holds one row per building and state; the rows of the
+  # setup's state (geography.balancing_area.state) are read.
+  metadata:
+    res:
+      file: "Metadata_TX_Residential_2024_resstock_amy2018_release_2/TX_baseline_metadata_and_annual_results.csv"
+      annual_kwh_column: "out.electricity.total.energy_consumption.kwh"
+    com:
+      file: "Metadata_TX_Commercial/TX_baseline_metadata_and_annual_results.csv"
+      annual_kwh_column: "out.electricity.total.energy_consumption"
+      state_column: "in.state"
+  heating:
+    # Heating class of a home from two columns of the homes metadata. A home
+    # takes the first class of the list whose stated fuel and type both equal
+    # its own; a class that states neither takes every home left.
+    fuel_column: "in.heating_fuel"
+    type_column: "in.hvac_heating_type"
+    classes:
+      - name: "electric_heat_pump"
+        fuel: "Electricity"
+        type: "Ducted Heat Pump"
+      - name: "electric_other"
+        fuel: "Electricity"
+      - name: "natural_gas"
+        fuel: "Natural Gas"
+      - name: "other"
+    heat_pump_assumption: "ASSUMPTION: the survey's central heat pump is the metadata's Ducted Heat Pump with electricity as its fuel, and every central heat pump of the survey runs on electricity. A home with a heat pump without ducts counts as other electric heating."
+    other_assumption: "ASSUMPTION: homes on a fuel other than electricity and natural gas, and homes without heating, form one class, other. The metadata has homes on propane, fuel oil and other fuels and a few with no fuel stated; all of them fall in this class."
+    # Reference mix: U.S. Energy Information Administration, Residential
+    # Energy Consumption Survey 2020, state tables (final release March 2023),
+    # https://www.eia.gov/consumption/residential/data/2020/index.php?view=state
+    # Million homes of the row Texas, sheet "data", row 59, by main space
+    # heating fuel (fuels table) and main heating equipment (equipment table).
+    reference:
+      fuels_table_url: "https://www.eia.gov/consumption/residential/data/2020/state/xls/State%20Space%20Heating%20Fuels.xlsx"
+      equipment_table_url: "https://www.eia.gov/consumption/residential/data/2020/state/xls/State%20Space%20Heating.xlsx"
+      homes_million:
+        total: 10.26              # fuels table, cell B59
+        electricity: 5.27         # fuels table, cell C59
+        natural_gas: 4.28         # fuels table, cell E59
+        central_heat_pump: 1.95   # equipment table, cell E59
+      # Homes of each class: the first quantity less the ones after it, in the
+      # order written. The share of a class is its homes over total.
+      class_homes:
+        electric_heat_pump: ["central_heat_pump"]
+        electric_other: ["electricity", "central_heat_pump"]
+        natural_gas: ["natural_gas"]
+        other: ["total", "electricity", "natural_gas"]
+    reference_assumption: "ASSUMPTION: the homes of the frame heat as the homes of Texas did in the survey of 2020, two years after the setup's year, and the survey's state mix holds for the balancing area, which is most of the state and not all of it."
+    # Largest gap allowed, after every move of the search, between the
+    # weighted share of a class and its reference share (0.01 is one
+    # percentage point).
+    tolerance: 0.01
+    tolerance_assumption: "ASSUMPTION: the weighted heating mix stays within 1 percentage point of the reference in every class (decision K111). The survey publishes the homes of a state in units of 10,000, so its shares carry about a tenth of a point; one point is ten times that and leaves the search room to move."
+  # Largest share of a load shape's customers that one building may carry:
+  # no building serves more than ceil(share x customers) of them. Written as
+  # text so that the product is exact. A shape whose sample is too small for
+  # the cap takes ceil(customers / buildings of the sample).
+  diversity_share: "0.25"
+  diversity_share_assumption: "ASSUMPTION: no building serves more than a quarter of the customers of a load shape, rounded up (decision K111), so that a shape with three or more customers is served by at least three buildings where its sample holds that many, and the customers of a shape do not all peak at the same moment. Of the two shares tried when the method was chosen, a quarter and a tenth, decision K111 took the quarter."
+  # A move is made only when it lowers the fit-hour squared error by more than
+  # this share of the target's sum of squares.
+  minimum_gain: 1.0e-12
+  minimum_gain_assumption: "ASSUMPTION: a move must lower the squared error by more than 1e-12 of the target's sum of squares, a floor above the rounding error of the sums, so that the search stops when no move helps and never trades moves of rounding size back and forth."
+  # Seconds after which a search stops at the end of the shape it is in.
+  time_limit_s: 7200
+  time_limit_s_assumption: "ASSUMPTION: a search stops after 2 hours if moves still help. The limit is a guard: a run that reaches it is reported with the stop reason, and its list may differ between two runs because it depends on the speed of the machine."
+  # Months left out of the fit by the hold-out check (--holdout): every hour
+  # whose start falls in one of them.
+  holdout_months: [1, 7]
+  holdout_months_assumption: "ASSUMPTION: the hold-out check leaves January and July out of the search and of the scale, the months of the area's winter and summer peaks in the setup's year, to show how the choice does in the two months that size the build when it has not seen them."
+  # Folder of a run under the output folder. {seed} is the run's seed; a
+  # hold-out run adds holdout_suffix. E is the option of decision K111, h the
+  # heating limit and d25 the diversity share.
+  series_name: "E_h_d25_s{seed}"
+  holdout_suffix: "_hold"
 
 trust:
   # Trust checks of the balancing area map (decision K56). Method note:

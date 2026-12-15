@@ -4,6 +4,10 @@ data_root: D:/dxsew_build/data
 smart_ds_base: D:/lvg
 # Root of the EULP building metadata.
 eulp_metadata_root: D:/lvg/eulp_metadata
+# Folder of the building files the building choice reads (dxsew.fit.buildings):
+# one folder per sector, named by buildings.sector_folders of the setup, each
+# with the baseline file of every building of the samples.
+building_files_root: C:/path/to/building_files
 # A clone of dss-eulp-coupling, pinned by commit.
 coupling_repo: D:/dxsew_build/coupling
 # The Python interpreter that runs the coupling.

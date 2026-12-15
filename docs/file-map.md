@@ -71,6 +71,8 @@ Every tracked file of the repository and every kind of generated file, with what
 | `dxsew/assembly/substations.py` | Substation transformers and ratings; baseline assembly, loading, apartment bands, check set | `<out>/substation_*_<stamp>.csv`, `substations_`, `overload_counts_`, `loading_bands_`, `loading_band_summary_`, `check_set_` |
 | `dxsew/fit/target.py` | Hourly fit target | `<data_root>/derived/` |
 | `dxsew/fit/weights.py` | Fit of the weights and sector factors | `<out>/fit_<stamp>/` |
+| `dxsew/fit/building_search.py` | Draws, caps, search and checks of the building choice (decision K111); reads no file | none |
+| `dxsew/fit/buildings.py` | Choice of each customer's building inside its matched set: inputs, outputs and the command (decision K111) | `<out>/buildings/` |
 | `dxsew/runs/stage.py` | Staging with digit-only names | `<smart_ds_base>/<staging.folder>/`, `<out>/` |
 | `dxsew/runs/settings.py` | Settings folder and cases of staged substations | `<out>/coupling_settings_<stamp>/`, `<out>/cases_<stamp>/` |
 | `dxsew/runs/cases.py` | Run feeders alone: staging, alone trees, settings, cases, dry run | `<smart_ds_base>/<runs.*_folder>/`, `<out>/` |
@@ -114,11 +116,12 @@ Every tracked file of the repository and every kind of generated file, with what
 | `docs/assembly.md` | Substation ratings, baseline assembly, loading, apartment bands, check set |
 | `docs/fit_target.md` | Fit target |
 | `docs/fit.md` | Fit of the weights and sector factors |
+| `docs/buildings.md` | Choice of each customer's building inside its matched set, its settings, its random draws, its checks and its outputs (decision K111) |
 | `docs/problem_log.csv` | Problems found while running the coupling or building its inputs |
 
 ### tests/regression/
 
-One test file per module or step, run with `uv run pytest`: `test_ba.py`, `test_config.py`, `test_coupling.py`, `test_curves.py`, `test_dss.py`, `test_features.py`, `test_fit.py`, `test_fit_target.py`, `test_frame_veto.py`, `test_geo.py`, `test_groups.py`, `test_import.py`, `test_names.py`, `test_representatives.py`, `test_representatives_scout.py`, `test_runs.py`, `test_sample.py`, `test_sample_order.py`, `test_error_curve.py`, `test_real_load.py`, `test_settings.py`, `test_trust.py`, `test_veto.py`, `test_batch.py`, `test_trial.py`, `test_strategy.py`, `test_collect.py`, `test_substation_check.py`, `test_costs.py`, and `test_no_data_in_code.py`, the scan that fails if any `.py` file of `dxsew/` holds data.
+One test file per module or step, run with `uv run pytest`: `test_ba.py`, `test_config.py`, `test_coupling.py`, `test_curves.py`, `test_dss.py`, `test_features.py`, `test_fit.py`, `test_fit_target.py`, `test_frame_veto.py`, `test_geo.py`, `test_groups.py`, `test_import.py`, `test_names.py`, `test_representatives.py`, `test_representatives_scout.py`, `test_runs.py`, `test_sample.py`, `test_sample_order.py`, `test_error_curve.py`, `test_real_load.py`, `test_settings.py`, `test_trust.py`, `test_veto.py`, `test_batch.py`, `test_trial.py`, `test_strategy.py`, `test_collect.py`, `test_substation_check.py`, `test_costs.py`, `test_buildings.py`, and `test_no_data_in_code.py`, the scan that fails if any `.py` file of `dxsew/` holds data.
 
 `tests/regression/test_weather.py` covers the weather adapter (`dxsew/runs/weather.py`, `dxsew/runs/weather_job.py`). It runs with the other test files and needs no weather package.
 
@@ -170,3 +173,6 @@ Every name carries the UTC stamp of its run (`<stamp>`, `YYYYMMDDTHHMMSSZ`) exce
 | `<out>/substations_<stamp>.csv`, `overload_counts_`, `loading_bands_`, `loading_band_summary_`, `check_set_` | `assembly.substations assemble` | people |
 | `<data_root>/derived/<balancing_area>_<year>_fit_target.parquet`, `.csv`, `_summary.json` | `fit.target` | `curves.year`, `fit.weights` |
 | `<out>/fit_<stamp>/hourly.parquet`, `weights.csv`, `errors.csv`, `months.csv`, `hours_left_out.csv`, `sector_factors.csv`, `summary.json` | `fit.weights` | people, later jobs |
+| `<out>/buildings/inputs/hourly_matrix.npy`, `hourly_matrix.json`, `shapes.parquet`, `buildings.csv`, `buildings_not_read.csv` | `fit.buildings` | `fit.buildings` (the matrix of hourly building curves, read again by a later run), people |
+| `<out>/buildings/<series>/allocation.csv`, `recipe.csv`, `area_series.csv`, `run.json` | `fit.buildings` | people |
+| `<out>/buildings/<series>/lists/<case>.csv` | `fit.buildings` | the coupling (the building list of a case, read from phase 4 on) |
