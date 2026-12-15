@@ -1,13 +1,28 @@
 # Costs of the passes
 
-dx-sew prices what each pass builds and compares the strategies in cost (decisions K87 to K92). The comparison is of wires only: lines, service transformers, voltage regulators replaced by a larger one and substation transformer units. A Flex strategy also pays the programme that manages its devices. The code is in `dxsew/costs/`, its settings in the setup block `costs`, its price file in `inputs/disco_prices.csv`, and its tests in `tests/regression/test_costs.py`. The strategies are in [strategies.md](strategies.md), the tables of a pass in [passes.md](passes.md) and the substation units in [substation_check.md](substation_check.md).
+dx-sew prices what each pass builds and compares the strategies in cost (decisions K87 to K92 and K113 to K116). The comparison is of wires only: lines, service transformers, voltage regulators and substation transformer units. A Flex strategy also pays the programmes that manage its devices. The code is in `dxsew/costs/`, its settings in the setup block `costs`, its price files in `inputs/disco_prices.csv` and `inputs/nlr_transformer_prices.csv`, and its tests in `tests/regression/test_costs.py` and `tests/regression/test_cost_settings.py`. The strategies are in [strategies.md](strategies.md), the tables of a pass in [passes.md](passes.md) and the substation units in [substation_check.md](substation_check.md).
 
 ```
 uv run python -m dxsew.costs.prices                       # rebuild the price file from the workbook
+uv run python -m dxsew.costs.list_prices                  # rebuild the list price file from the NLR database
 uv run python -m dxsew.costs.items --items <pass_items csv> --out <csv>
 uv run python -m dxsew.costs.tables --stamp <stamp> --strategy <strategy>=<pass> [--strategy ...] \
-    --weights <representatives_real parquet>
+    --weights <representatives_real parquet> [--transformer-price-source <source>] \
+    [--escalation <rule>] [--home-programme <option>] [--repair <season>=<review folder> ...]
+uv run python -m dxsew.costs.repair --stamp <stamp> --review <season>=<review folder> [--review ...] --out <folder>
 ```
+
+## The three settings
+
+Three settings of the block `costs` decide how the costs are priced. Each has a default in the setup, and `dxsew.costs.tables` can set each for one run on its command line.
+
+| Setting | Values | What it decides |
+|---|---|---|
+| `transformer_price_source` | `disco` (default), `nlr_list` | The price of a service transformer: the row of the DISCO price file, or the median list price of the database of the National Laboratory of the Rockies (NLR) |
+| `escalation` | `item_ppi` (default), `cpi_u` | The index that brings a price from its dollar year to the report year: the producer price index of the item's kind, or the consumer price index for every kind |
+| `programmes.homes.option` | `austin` (default), `brattle`, `oncor_per_kw` | The cost of the programme that manages homes |
+
+Every cost table names the settings its rows were priced under, in the columns `transformer_price_source` and `escalation`; the area and the break-even tables also name the option of the home programme, in `homes_programme_option`. `costs_settings_<stamp>.csv` gives the costs under every combination of the three, so no run has to be repeated to see what a setting moves. A setting changes only its own part: the transformer source moves transformer items, the escalation moves every price of the price file by the ratio of its index, and the home programme moves the programme cost of the strategies that manage homes.
 
 ## The price file
 
@@ -49,9 +64,13 @@ A line row is low voltage when its voltage is below `costs.prices.low_voltage_be
 
 **A new feeder** is priced as a new three-phase medium-voltage line of its length (`costs.new_feeder`), with the construction and ampacity of its line code.
 
-**Service transformers** (`transformer_assumption`). A unit whose kVA changed is bought `count` times; a parallel unit of the same kVA `count` minus `count_before` times. The row is the one of the same phases and kVA whose voltages are nearest, by the sum of the absolute differences of the primary and of the secondary voltage in kV. A kVA with no row takes the next larger kVA. The rows of 150 and 300 kVA stay as the workbook prints them.
+**Service transformers** (`transformer_assumption`). A unit whose kVA changed is bought `count` times; a parallel unit of the same kVA `count` minus `count_before` times. Under the source `disco` the row is the one of the same phases and kVA whose voltages are nearest, by the sum of the absolute differences of the primary and of the secondary voltage in kV. A kVA with no row takes the next larger kVA. The rows of 150 and 300 kVA stay as the workbook prints them.
+
+Under the source `nlr_list` (`nlr_list.match_assumption`) the price is the median list price of the pole-mounted and pad-mounted units of the NLR table with the same phases, the same kVA and a primary voltage in the same class. The classes are those of `nlr_list.primary_classes`, by line-to-line voltage (`primary_classes_assumption`); the winding voltage of a single-phase unit is taken times the square root of 3. The medians of the pole-mounted and of the pad-mounted units alone are written beside the price, in `list_price_pole` and `list_price_pad`, as NLR's range. An item with no NLR row of its phases, kVA and class keeps the DISCO row; the items table marks it in `price_fallback` and the tables count it in `transformer_fallback_items`. An NLR price is a list price of the equipment alone, with no installation and no dollar year: it takes no escalation factor (`nlr_list.dollar_year_assumption`) and is never used for another kind of item.
 
 **A voltage regulator replaced by a larger one** (step `regulator_rating`) costs `costs.regulator.price_usd` (`regulator_assumption`).
+
+**A line voltage regulator bank that is built** (step `regulator`; `regulator_bank_assumption`) costs the DISCO price of a new three-phase voltage regulator at the voltage nearest to the feeder's (`costs.regulator_bank.rows`) plus one new regulator controller, times its units over `units_per_bank`. A bank of three single-phase units therefore costs the whole sum and a bank of one unit a third of it. The feeder's voltage is the voltage class of the bank's units, which the coupling writes line to neutral in the detail of the item, times the square root of 3. The unit cost guides of three utilities are kept in `costs.regulator_bank.comparison` beside the DISCO rows; the code does not use them.
 
 **Moving a lateral to another phase** is priced at zero (`rebalance_assumption`).
 
@@ -63,7 +82,7 @@ Symbols:
 
 - q: the quantity of an item, metres of line or units;
 - p: the printed price of its row, in dollars of the price year per metre or per unit;
-- f: the dollar-year factor, the index value of `costs.dollar_year.report_year` over that of `price_year` (`dollar_year_assumption`). It applies to the prices of the price file. A price already in dollars of the report year, such as the regulator or the substation unit, takes no factor;
+- f: the escalation factor of the item's kind: the annual average of the report year (`costs.dollar_year.report_year`) over that of the price's dollar year, in the series `costs.escalation_series` gives the kind under the setting `costs.escalation` (`escalation_assumption`). The dollar year of a price of the DISCO table is `costs.dollar_year.price_year` (`dollar_year_assumption`). A price already in dollars of the report year, such as the replaced regulator or the substation unit, has the factor 1, and an NLR list price takes none;
 - e: an envelope end, one of `costs.envelope` (`envelope_assumption`);
 - C: a wires cost, the sum of item costs;
 - T: the horizon in years, `costs.horizon_years`;
@@ -88,6 +107,17 @@ Present value of a programme whose count of managed devices rises in a straight 
 
     ramp:  sum over t = 1 to T of c x N x (t / T) / (1 + r)^t
     upper: sum over t = 1 to T of c x N / (1 + r)^t
+
+Present value of a payment b made once for each managed device in the year it joins, N / T devices joining each year, and its upper value with every device joining in year 1:
+
+    ramp:  sum over t = 1 to T of b x (N / T) / (1 + r)^t
+    upper: b x N / (1 + r)
+
+Difference in cost of a Flex strategy against the reference strategy, with PV_total the present value of the wires, the substation units and the programmes that have a cost, at even timing:
+
+    delta C = PV_total_flex - PV_total_reference
+
+It is negative when the Flex strategy costs less in all. It equals the programme cost of the Flex strategy less the present value it avoids.
 
 Break-even payment of a Flex strategy, in dollars per managed device per year:
 
@@ -126,9 +156,28 @@ Every area figure is given twice, in the column `scope`: `all` holds every repre
 The setup block `costs.programmes` names, per kind of managed device, the strategies under which it is managed, the column of the circuits table that counts it and the programme cost per device per year.
 
 - **Cars.** A managed car is a car of the controlled group. The cost per managed car per year comes from the managed charging supply curves named by `source` and `data_source`, at the participation level of the strategy, in dollars of the report year. It is held at its first-year value over the horizon (`held_assumption`, `limit_assumption`).
-- **Homes.** A managed home is a home whose heat pump keeps its fuel backup or a home with a battery, under a strategy that manages them. When the setup holds no cost per managed home, the tables leave the home programme empty, the total names it in `total_leaves_out`, and the break-even payment stands alone.
+- **Homes.** A managed home is a home whose heat pump keeps its fuel backup or a home with a battery, under a strategy that manages them. Its programme cost is one of the options of `costs.programmes.homes.options`, each with its source, its dollar year, and what it covers and leaves out:
+  - `austin`: a payment once when a home joins and a payment for each year it is managed, the customer payments of a utility's thermostat programme (`payment_assumption`). It holds no cost of running the programme.
+  - `brattle`: an incentive and a software cost per participant and year, from a study of virtual power plants. Its source keeps the marketing, the start-up cost and the staff of the programme out of these values.
+  - `oncor_per_kw`: an incentive per kW of the managed homes' average load reduction over the event hours of the summer day, paid to the company that aggregates the homes (`value_assumption`). It needs the reduction of the managed homes alone, in the column of the circuits table of a pass that the option names in `reduction_column`. The pass tables give the feeder-head curve of a whole circuit, which holds the cars and the homes together, so they hold no such column: the option is then written empty, with its reason in `homes_programme_note`, and the total names the homes in `total_leaves_out`.
 
-The envelope applies to the wires and to the substation units, never to a programme.
+  The tables of record take the option `programmes.homes.option`. The area and the break-even tables also give the home programme, the total and the difference in cost under each option. The values of an option are taken as its source prints them, in the dollar year the option states.
+
+The envelope applies to the wires and to the substation units, never to a programme. The escalation applies to prices of equipment, never to a programme.
+
+## The dollar year of the DISCO table
+
+The DISCO workbook states no dollar year and no source for its prices. Its file was added to its repository in January 2022 and last changed in July 2022, so 2022 is the latest year its prices can be in. To find an earlier year, every row of its four sheets (lines, transformers, voltage regulators, control changes) was compared, value by value, with the rows of the same equipment in the two older cost tables of the same laboratory that the NLR record links: the 2019 and the 2017 Distribution System Upgrade Unit Cost Database (their DOIs are in the setup, above `costs.dollar_year`). Their guide says that every cost is in the dollar year of the date listed in its row.
+
+No sheet of the DISCO workbook equals either database. Of its 128 line prices, which are round dollars per foot, 12 are equal to a value of a same kind of line in each database, all in rows dated 2016. One of its two regulator prices is equal to rows dated 2014 and 2016, five of its eight control prices are equal to rows dated 2005 to 2016, and none of its 105 transformer prices is equal to a row of the same kVA. A few equal round numbers do not set a year, so the dollar year stays 2022 as an assumption (`dollar_year_assumption`), and 2018, the year the 2019 database was put together, is reported as the other end: with 2018 every price of the price file is higher by the ratio of the index of 2022 to that of 2018. `costs.price_indexes` holds the annual averages of 2018, 2022 and the report year for each series.
+
+## The repair
+
+The coupling can repair a circuit before any adoption (its baseline review): it runs the steps of network growth on the circuit as staged, for the day of each season, until no limit is over. What it builds is a cost of the network as it is today, whatever the adoption, so it is priced apart from the passes (decision K116, `repair_assumption`).
+
+`dxsew.costs.repair` reads, for each season, the review folder the coupling writes for the feeder: `costs.repair.items_file` (the items, in the columns of the items of network growth), `costs.repair.built_file` (the built items with their feeder) and the circuit files of the repaired circuit. Each item gets the columns a price needs by the rules of the pass items and is priced by the rules above, under the settings of the run. The repair is the sum over both seasons. The larger-season rule is not applied to it: each season's review starts from the same circuit and repairs its own day, and the sum is the decision's rule. The larger-season rule stays for each mix's own growth.
+
+The repair is its own line. `costs_repair_<stamp>.csv` gives it per season and kind of price, then over the seasons, then as one line; `costs_repair_items_<stamp>.csv` gives every item. `dxsew.costs.tables` writes the two tables when it is given `--repair`, and nothing of them enters a mix's cost, a present value, the break-even payment or the difference in cost.
 
 ## Tables
 
@@ -136,13 +185,16 @@ The envelope applies to the wires and to the substation units, never to a progra
 
 | File | One row per | Holds |
 |---|---|---|
-| `costs_items_<stamp>.csv` | strategy and built item | The columns of the pass items table, the kind of price, the metres rebuilt and new, the units, the price rows (`<sheet>:<row>`), the printed price and its unit, `base_cost` in dollars of the report year, `cost_at_<e>` for each envelope end, `priced` and a note |
-| `costs_representatives_<stamp>.csv` | strategy, mix and representative | `wires_cost_<season>` and the larger `wires_cost`, `wires_cost_at_<e>`, `weight`, `managed_cars`, `managed_homes`, `customers_under_<season>`, `customers_above_<season>` and the larger of each, `items_without_price` |
-| `costs_substations_<stamp>.csv` | strategy, mix and substation | `wires_cost` of its feeders, `units_added`, `unit_kva`, `units_cost`, each also `_without`, and the two costs at each envelope end |
-| `costs_area_<stamp>.csv` | strategy, mix, scope, envelope end, timing and discount rate | `wires_cost` and `substation_units_cost` (not discounted), `pv_wires`, `pv_substation_units`, `pv_cars_programme`, `pv_homes_programme` and their upper values, `pv_total`, `pv_total_upper`, `total_leaves_out`, the managed devices, the substation units and the weighted customers under and above the band; then `area_customers` (K), `cost_per_customer` and `pv_cost_per_customer`, and the two peaks `area_peak_kw` and `own_peaks_sum_kw` |
-| `breakeven_<stamp>.csv` | Flex strategy, mix, scope, envelope end and discount rate | `pv_wires_avoided`, `pv_substation_units_avoided`, `pv_avoided`, the managed devices, `break_even_payment` and the sourced programme cost per device per year; then the reliefs `area_peak_relief_kw` and `own_peaks_relief_kw` and the present value avoided per kW of each, `pv_avoided_per_kw_area_relief` and `pv_avoided_per_kw_own_peaks_relief` |
-| `costs_checks_<stamp>.csv` | strategy, mix and scope | The area wires cost by representatives and by substations and their relative difference, the check that a figure at an envelope end is that end times the figure at 1, and whether the wires cost is below, equal to or above that of the reference strategy |
+| `costs_items_<stamp>.csv` | strategy and built item | The columns of the pass items table, the kind of price, the metres rebuilt and new, the units, the price rows (`<sheet>:<row>`, or the NLR table and its number of rows), the printed price and its unit, `base_cost` in dollars of the report year, `cost_at_<e>` for each envelope end, `priced` and a note; then the two settings, `escalation_series` and `escalation_factor` of the row, `price_fallback`, and under `nlr_list` the `list_rows`, `list_price_pole` and `list_price_pad` |
+| `costs_representatives_<stamp>.csv` | strategy, mix and representative | `wires_cost_<season>` and the larger `wires_cost`, `wires_cost_at_<e>`, `weight`, `managed_cars`, `managed_homes`, `customers_under_<season>`, `customers_above_<season>` and the larger of each, `items_without_price`, `transformer_fallback_items` and the two settings |
+| `costs_substations_<stamp>.csv` | strategy, mix and substation | `wires_cost` of its feeders, `units_added`, `unit_kva`, `units_cost`, each also `_without`, the two costs at each envelope end and the two settings |
+| `costs_area_<stamp>.csv` | strategy, mix, scope, envelope end, timing and discount rate | `wires_cost` and `substation_units_cost` (not discounted), `pv_wires`, `pv_substation_units`, `pv_cars_programme`, `pv_homes_programme` and their upper values, `pv_total`, `pv_total_upper`, `total_leaves_out`, the managed devices, the substation units and the weighted customers under and above the band; then `area_customers` (K), `cost_per_customer` and `pv_cost_per_customer`, and the two peaks `area_peak_kw` and `own_peaks_sum_kw`; then the two settings, `homes_programme_option`, `homes_programme_note`, and for each option of the home programme `pv_homes_programme_<option>` and `pv_total_homes_<option>` |
+| `breakeven_<stamp>.csv` | Flex strategy, mix, scope, envelope end and discount rate | `pv_wires_avoided`, `pv_substation_units_avoided`, `pv_avoided`, the managed devices, `break_even_payment` and the sourced programme cost per device per year; then the reliefs `area_peak_relief_kw` and `own_peaks_relief_kw` and the present value avoided per kW of each, `pv_avoided_per_kw_area_relief` and `pv_avoided_per_kw_own_peaks_relief`; then the two settings, `pv_total_reference`, `pv_total`, `total_leaves_out`, `delta_c`, the option of the home programme with its note and its payment made once, and for each option `pv_homes_programme_<option>`, `pv_total_homes_<option>` and `delta_c_homes_<option>` |
+| `costs_checks_<stamp>.csv` | strategy, mix and scope | The area wires cost by representatives and by substations and their relative difference, the check that a figure at an envelope end is that end times the figure at 1, whether the wires cost is below, equal to or above that of the reference strategy, the two settings and `transformer_fallback_items` |
+| `costs_settings_<stamp>.csv` | strategy, mix, scope, envelope end and combination of the three settings | `wires_cost` and `substation_units_cost` (not discounted), `pv_wires`, `pv_substation_units`, `pv_programmes` (the programmes that have a cost), `pv_total`, `total_leaves_out`, `delta_c` and the note of the home programme, at the first timing and the central discount rate |
 | `costs_assumptions_<stamp>.csv` | sentence | Every sentence of the setup blocks `adoption`, `strategies`, `passes`, `substation_check` and `costs`, word for word, with its key |
+| `costs_repair_items_<stamp>.csv` (with `--repair`, or `dxsew.costs.repair`) | season and item of the baseline review | The columns of `costs_items`, with `season`, `feeder` and `built_entries` in place of the columns of a pass |
+| `costs_repair_<stamp>.csv` (with `--repair`, or `dxsew.costs.repair`) | season and kind of price; then kind over the seasons (season `all`); then one line (season `all`, kind `all`) | `items`, `priced`, `without_price`, the units, the metres rebuilt and new, `base_cost`, `cost_at_<e>` and the two settings |
 
 The customers left outside the band are those of the last round of network growth: `voltage_low_over` and `voltage_high_over` of the last row of `network_growth_rounds.csv`. They are reported beside every cost, because the strategies are run on the circuits as staged and no step holds the voltage (decision K92).
 
@@ -162,6 +214,10 @@ These are limits of the method. They hold for every setup run this way.
 - **Substation regulators are outside the runs.** The substation transformer and its regulator are in no solved circuit. The source of each circuit is held at a fixed voltage, and the substation units are counted by a check on summed curves ([substation_check.md](substation_check.md)).
 - **No residual value.** The equipment built by year T has years of life left at the end of the horizon. No residual value is counted, so strategies that build more look more expensive than a life-cycle count would show.
 - **Energy and capacity value are left out.** Managed charging, a heat pump that keeps its fuel backup and a battery schedule also change the energy bought and the capacity needed upstream. Only wires and programme costs are counted, and the cost of the devices themselves is left out.
-- **One price table.** The prices come from one generic table that states no dollar year and no region; the envelope and the dollar-year factor stand for what it leaves open.
+- **One table of installed prices.** The installed prices come from one generic table that states no dollar year and no region; the envelope, the escalation and the other end of the dollar year stand for what it leaves open. The NLR list prices are a second source for service transformers only.
+- **List prices are not installed prices.** An NLR list price is a retail price of the equipment alone, drawn from vendor pages by a language model, with no installation, no dollar year and no date. Some classes hold one or two rows, and a class with no row keeps the DISCO row. The costs under `nlr_list` therefore mix a retail equipment price for most transformers with an installed price for the rest and for every line.
+- **The price indexes follow equipment.** The producer price indexes of `item_ppi` follow the price of transformers and of wire and cable, while a DISCO price also holds the labour that installs them.
+- **Regulator banks at a generic price.** A built regulator bank takes the DISCO price of one new three-phase regulator and one controller whatever the size of its units, and a bank of fewer than three units a share of it. The unit cost guides kept beside it print higher values.
+- **The repair is a sum of two seasons.** Each season's review repairs its own day from the same starting circuit, so the repair holds the summer items beside the winter items even where the winter repair would already serve the summer day.
 - **Car programme cost above 61 %.** The source of the car programme cost prices no enrolment above 61 % of eligible vehicles. A strategy that manages every car takes the value at 60 %, so its programme cost is a low end (`limit_assumption`).
-- **No programme cost for managed homes.** No source sets a programme cost per managed home, so the home programme stays empty in the tables and the total leaves it out (`total_leaves_out`).
+- **The home programme is a thermostat programme.** A managed home is a home whose heat pump keeps its fuel backup or a home with a battery, and it is costed as one thermostat of a utility programme. The options `austin` and `brattle` hold no cost of running the programme, and `oncor_per_kw` stays empty until a pass table gives the reduction of the managed homes alone. The values are in the dollar year of each source, not in dollars of the report year.

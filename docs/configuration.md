@@ -347,7 +347,7 @@ The peak of every substation and the transformer units it needs, command `dxsew.
 
 ### `costs`
 
-The costs of what a pass builds (decisions K87 to K92), commands `dxsew.costs.prices`, `dxsew.costs.items` and `dxsew.costs.tables`, method note [costs.md](costs.md).
+The costs of what a pass builds (decisions K87 to K92 and K113 to K116), commands `dxsew.costs.prices`, `dxsew.costs.list_prices`, `dxsew.costs.items`, `dxsew.costs.tables` and `dxsew.costs.repair`, method note [costs.md](costs.md).
 
 | Key | Meaning |
 |---|---|
@@ -358,18 +358,34 @@ The costs of what a pass builds (decisions K87 to K92), commands `dxsew.costs.pr
 | `prices.line_kinds` | Kind of a line row as the workbook prints it, for a rebuilt and for a new line |
 | `prices.constructions` | Construction of a line row for each construction code of the coupling's catalog keys |
 | `prices.low_voltage_below_kv` | Voltage below which a line row is low voltage, with its sentence |
-| `dollar_year` | `price_year` and `report_year`, the index series, its source and its two annual averages; the code computes their ratio. Sentence `dollar_year_assumption` |
+| `transformer_price_source` | Source of the price of a service transformer: `disco` (the price file) or `nlr_list` (the list prices of `nlr_list`). `dxsew.costs.tables --transformer-price-source` sets it for one run |
+| `nlr_list.file`, `nlr_list.source_key`, `nlr_list.source` | The list price file, the key of the database's download URL in `config/sources.yaml`, and the DOI written in every row of the file |
+| `nlr_list.table`, `nlr_list.columns`, `nlr_list.unit` | Table of the database, its columns by the name they take in the file, and the unit of a list price |
+| `nlr_list.mountings`, `nlr_list.price_mountings` | Values of the mounting column a median is taken over, and the mountings whose rows together give the price |
+| `nlr_list.primary_classes` | Primary voltage classes: lowest and highest line-to-line voltage in kV. Sentences `match_assumption`, `primary_classes_assumption` and `dollar_year_assumption` of the block |
+| `escalation` | Index that brings a price to the report year: `item_ppi` or `cpi_u`. `dxsew.costs.tables --escalation` sets it for one run. Sentence `escalation_assumption` |
+| `escalation_series` | Per value of `escalation`, the index series of each kind of price (`line`, `feeder`, `transformer`, `regulator`, `regulator_bank`, `substation_unit`) |
+| `price_indexes.<series>` | Title, page and annual averages of an index series, for the price year, the other end and the report year; the code computes their ratio |
+| `dollar_year` | `price_year` of the DISCO prices, `report_year` of every cost and `other_end_year`, the other end of the price year that is reported. Sentence `dollar_year_assumption` |
 | `envelope` | The two ends every wires cost is reported at, with `envelope_assumption` |
-| `steps` | Kind of price of each step of network growth: `line`, `feeder`, `transformer`, `regulator` or `none` |
+| `steps` | Kind of price of each step of network growth: `line`, `feeder`, `transformer`, `regulator`, `regulator_bank` or `none` |
 | `line_assumption`, `transformer_assumption`, `rebalance_assumption`, `seasons_assumption` | Sentences of the line rows, the transformer rows, a moved lateral and the larger season |
 | `new_feeder` | Phases and level a new feeder is priced at |
 | `regulator` | Price of a voltage regulator replaced by a larger one, its dollar year and source, with `regulator_assumption` |
+| `regulator_bank.rows`, `regulator_bank.controller` | Price of a new three-phase voltage regulator by voltage and of a new controller, each with its sheet and row of the DISCO workbook (`regulator_bank.source`) |
+| `regulator_bank.units_per_bank`, `regulator_bank.unit`, `regulator_bank.unit_class_key` | Units of a whole bank, the unit of its price, and the key of an item's detail that gives the voltage class of its units. Sentence `regulator_bank_assumption` |
+| `regulator_bank.comparison` | Values of three utility unit cost guides, with their sources; not used by the code |
+| `repair.items_file`, `repair.built_file` | Files of a baseline review folder that `dxsew.costs.repair` reads: the items and the built items. Sentence `repair_assumption` |
 | `substation_unit` | Price of a substation transformer unit of `size_mva`, its dollar year and source, with `substation_unit_assumption` |
 | `horizon_years`, `timings` | Years over which the wires are paid, and the timings of the payments (the first is the central one), with `timing_assumption` |
 | `discount_rates`, `central_rate`, `discount_rate_source` | Real discount rates a year, the one of the report tables and the document it is compared with, with `discount_rate_assumption` |
 | `programmes.<kind>.managed_under` | Strategies under which a device of this kind is managed |
 | `programmes.<kind>.count_column` | Column of the circuits table of a pass that counts the managed devices |
-| `programmes.<kind>.cost_per_device_year` | Programme cost per managed device per year under each strategy, in dollars of the report year; no entry leaves the cost empty |
+| `programmes.<kind>.cost_per_device_year` | Programme cost per managed device per year under each strategy, in dollars of the report year; no entry leaves the cost empty. A kind with `options` has none |
+| `programmes.homes.option`, `programmes.homes.options` | The option of the home programme the tables of record take, and the options. `dxsew.costs.tables --home-programme` sets the option for one run |
+| `programmes.homes.options.<option>.per_device_year_usd`, `per_device_once_usd` | Parts paid each year for each managed home, and parts paid once when a home joins; the code adds the parts |
+| `programmes.homes.options.<option>.per_kw_season_usd`, `reduction_column`, `season` | Payment per kW and year, the column of the circuits table of a pass that holds the reduction in kW, and the season whose run is read; without the column the option is empty |
+| `programmes.homes.options.<option>.source`, `dollar_year`, `covers`, `leaves_out` | Source of the option, the dollar year of its values, and what it covers and leaves out, with the sentence of the option |
 | `programmes.<kind>.source`, `data_source`, `dollar_year` | Source of the cost, its data file and its dollar year, with the sentences of the kind |
 | `programme_timing_assumption`, `scaling_assumption` | Sentences of the count of managed devices over the years and of the feeders that are not representatives |
 | `reference_strategy` | Strategy the Flex strategies are compared with |
