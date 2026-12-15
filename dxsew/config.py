@@ -90,8 +90,9 @@ SETUP_KEYS = {
                "home_shape_prefix", "home_segment", "fuel_backup_group", "weight_rule", "representatives"},
     "substation_check": {"source", "substation_limit_percent", "sizing_percent", "ratio_sum_tolerance",
                          "curve_sum_tolerance"},
-    "costs": {"price_file", "prices", "dollar_year", "envelope", "steps", "new_feeder", "regulator",
-              "substation_unit", "horizon_years", "timings", "discount_rates", "central_rate",
+    "costs": {"price_file", "prices", "transformer_price_source", "nlr_list", "escalation", "escalation_series",
+              "price_indexes", "dollar_year", "envelope", "steps", "new_feeder", "regulator", "regulator_bank",
+              "repair", "substation_unit", "horizon_years", "timings", "discount_rates", "central_rate",
               "discount_rate_source", "programmes", "reference_strategy", "report_without", "sum_tolerance"},
 }
 # Blocks that also hold the texts a run fills (runtime.yaml names.texts_key).

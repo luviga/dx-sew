@@ -1090,33 +1090,134 @@ costs:
       UG: "underground"
     low_voltage_below_kv: 1.0
     low_voltage_below_kv_assumption: "ASSUMPTION: a line row of the DISCO table is low voltage when its voltage is below 1 kV and medium voltage otherwise. The line rows of the table are at 0.12 and 0.277 kV or at 4.157 kV and above, so any threshold between 0.277 and 4.157 kV gives the same split."
-  # Dollar year of the DISCO prices and the year every cost is reported in.
-  # U.S. Bureau of Labor Statistics, Consumer Price Index for All Urban
-  # Consumers, U.S. city average, all items, not seasonally adjusted, series
-  # CUUR0000SA0, annual averages: https://data.bls.gov/timeseries/CUUR0000SA0
+  # Source of the price of a service transformer (decision K113): "disco",
+  # the row of the price file (decision K88), or "nlr_list", the median list
+  # price of the units of the same phases, kVA and primary voltage class in
+  # the table of nlr_list below. dxsew.costs.tables can set it for one run
+  # with --transformer-price-source.
+  transformer_price_source: "disco"
+  # The list prices of the National Laboratory of the Rockies (NLR). McKenna,
+  # Latif, Herding and Muralidharan, Distribution Asset and Cost Database, NLR
+  # Data Catalog, 2026, last updated 28 October 2026,
+  # https://doi.org/10.7799/17402408 (record https://data.nlr.gov/submissions/339;
+  # the same record at https://data.openei.org/submissions/10242 states the
+  # licence Creative Commons Attribution 4.0). Its README says the prices are
+  # list prices collected from 27 online electrical supply vendors ("List
+  # prices only"), that each record includes its cost in USD, and gives no
+  # dollar year. dxsew.costs.list_prices writes the file from the table named
+  # below of the SQLite file of the record (download URL in
+  # config/sources.yaml): one row per row of the table, nothing computed.
+  nlr_list:
+    file: "inputs/nlr_transformer_prices.csv"
+    source_key: "nlr_distribution_asset_database"
+    source: "https://doi.org/10.7799/17402408"
+    table: "DistributionTransformer"
+    # Columns of the table, by the name they take in the file.
+    columns:
+      id: "id"
+      phases: "number_of_phases"
+      kva: "rated_power"
+      primary_v: "primary_voltage_line_to_line"
+      mounting: "mounting_type"
+      price: "cost"
+      price_type: "cost_type"
+    # The table prints cost_type PER_EACH on every row.
+    unit: "USD/unit"
+    # Values of the column mounting_type a median is taken over.
+    mountings:
+      pole: "POLE_MOUNTED"
+      pad: "PAD_MOUNTED"
+    # The price is the median of the rows of these mountings together; the
+    # median of each alone is written beside it as NLR's range.
+    price_mountings: ["pole", "pad"]
+    # Primary voltage classes: lowest and highest line-to-line voltage in kV.
+    primary_classes:
+      "4 kV": [3.9, 5.0]
+      "12.47 kV": [12.0, 13.8]
+      "25 kV": [20.0, 26.0]
+    match_assumption: "ASSUMPTION: under nlr_list a replaced or parallel service transformer takes the median list price of the pole-mounted and pad-mounted units of the NLR table with the same phases, the same kVA and a primary voltage in the same class; the medians of the pole-mounted and of the pad-mounted units alone are written beside it as NLR's range. An item's primary voltage is taken line to line: the winding voltage of a three-phase unit, and the winding voltage of a single-phase unit times the square root of 3, since its primary is connected line to neutral. An item with no NLR row of its phases, kVA and class keeps the DISCO row, and the tables count it."
+    primary_classes_assumption: "ASSUMPTION: three primary voltage classes are used, by line-to-line voltage: 3.9 to 5.0 kV, 12.0 to 13.8 kV and 20.0 to 26.0 kV. The second holds the 12, 12.47, 13.2 and 13.8 kV systems of the 15 kV equipment class. The first and the third are drawn so that the 4 kV and the 25 kV feeders of the SMART-DS release fall in them together with the NLR rows at 4.16 and 4.8 kV and at 20.78 to 25.57 kV."
+    dollar_year_assumption: "ASSUMPTION: an NLR list price is taken as printed, as dollars of the report year, with no escalation factor: the database states no dollar year and no date per row, and its record was submitted and last updated in October 2026. It is a price of the equipment alone, with no installation, so it is used for service transformers only and is never mixed into the installed price of another item. The envelope of 0.71 to 1 applies to it as to every wires cost."
+  # Escalation of a price from its dollar year to the report year (decision
+  # K115): "item_ppi", the producer price index of the item's kind, or "cpi_u",
+  # the consumer price index for every kind. The factor of a price is the
+  # annual average of its series in the report year over that of its dollar
+  # year. dxsew.costs.tables can set it for one run with --escalation.
+  escalation: "item_ppi"
+  # Series of each kind of price under each value of the setting.
+  escalation_series:
+    item_ppi:
+      line: "WPU1026"
+      feeder: "WPU1026"
+      transformer: "WPU117409"
+      regulator: "WPU117409"
+      regulator_bank: "WPU117409"
+      substation_unit: "WPU117409"
+    cpi_u:
+      line: "CUUR0000SA0"
+      feeder: "CUUR0000SA0"
+      transformer: "CUUR0000SA0"
+      regulator: "CUUR0000SA0"
+      regulator_bank: "CUUR0000SA0"
+      substation_unit: "CUUR0000SA0"
+  escalation_assumption: "ASSUMPTION: a price is brought from its dollar year to the report year with the producer price index of its kind: power and distribution transformers (WPU117409) for service transformers, voltage regulators and substation transformer units, and nonferrous wire and cable (WPU1026) for lines and new feeders. Both indexes follow the price of the equipment, while the DISCO prices are installed prices that also hold labour, so the factor stands for the whole installed price. The consumer price index (CUUR0000SA0) is the other value of the setting and gives the lower factor."
+  # U.S. Bureau of Labor Statistics, annual averages (period M13 of the
+  # public data API, https://api.bls.gov/publicAPI/v2/timeseries/data/), not
+  # seasonally adjusted, read on 15 December 2026. The title of each series is
+  # the one its page prints.
+  price_indexes:
+    WPU117409:
+      title: "PPI Commodity data for Machinery and equipment-Power and distribution transformers, except parts, not seasonally adjusted"
+      source: "https://data.bls.gov/timeseries/WPU117409"
+      annual_average:
+        2018: 191.6
+        2022: 312.641
+        2025: 352.944
+    WPU1026:
+      title: "PPI Commodity data for Metals and metal products-Nonferrous wire and cable, not seasonally adjusted"
+      source: "https://data.bls.gov/timeseries/WPU1026"
+      annual_average:
+        2018: 248.6
+        2022: 355.619
+        2025: 399.406
+    CUUR0000SA0:
+      title: "All items in U.S. city average, all urban consumers, not seasonally adjusted"
+      source: "https://data.bls.gov/timeseries/CUUR0000SA0"
+      annual_average:
+        2018: 251.107
+        2022: 292.655
+        2025: 321.943
+  # Dollar year of the DISCO prices, the year every cost is reported in, and
+  # the other end of the dollar year of the DISCO prices (decision K115).
   # The date of the last change of the workbook is that of the last commit of
   # its file: https://github.com/NatLabRockies/disco/commits/main/disco/extensions/upgrade_simulation/upgrades/Generic_DISCO_cost_database_v2.xlsx
+  # The two older tables it was compared with, value by value: Horowitz,
+  # 2019 Distribution System Upgrade Unit Cost Database, NLR Data Catalog,
+  # https://doi.org/10.7799/1491263 (file Cost_database_v2_2019.xlsx; its
+  # guide says "All costs in the database are in the same dollar year as the
+  # date listed" and lists its changes as those of version 2, 2018), and
+  # Horowitz, Distribution System Upgrade Unit Cost Database, 2017,
+  # https://doi.org/10.7799/1410672 (file
+  # Cost_database_for_release_November_20_2017.xlsx).
   dollar_year:
     price_year: 2022
     report_year: 2025
-    index_series: "CUUR0000SA0"
-    index_source: "https://data.bls.gov/timeseries/CUUR0000SA0"
-    index_annual_average:
-      2022: 292.655
-      2025: 321.943
-  dollar_year_assumption: "ASSUMPTION: the prices of the DISCO generic cost table are taken as 2022 US dollars, the year its file was last changed in its public repository (8 July 2022), because the table states no dollar year. They are brought to 2025 dollars with the CPI-U annual averages of 2022 and 2025, a factor of 1.100; with the producer price index for power and distribution transformers (WPU117409) the factor would be 1.129."
+    other_end_year: 2018
+  dollar_year_assumption: "ASSUMPTION: the prices of the DISCO generic cost table are taken as 2022 US dollars, the year its file was last changed in its public repository (8 July 2022), because the table states no dollar year. No sheet of it equals the 2019 or the 2017 distribution system upgrade unit cost database of the National Laboratory of the Rockies: the few values that are equal carry dates from 2005 to 2016 in those databases, and no transformer price is among them, so neither database sets the year. 2018 is reported as the other end, the year the 2019 database was put together: from 2018 the factors to 2025 dollars are 1.842 for transformers (WPU117409), 1.607 for lines (WPU1026) and 1.282 by the consumer price index, against 1.129, 1.123 and 1.100 from 2022."
   # The two ends of the envelope every wires cost is reported at (decision K88).
   envelope: [0.71, 1.0]
   envelope_assumption: "ASSUMPTION: every wires cost is reported between 0.71 and 1 times its base price. The DISCO table names no region. If its prices are at the level of California, Texas prices are 0.71 of them, the ratio of distribution plant in service per customer of Texas utilities to that of California utilities in FERC Form 1 filings as published by the PUDL project (https://catalyst.coop/pudl/); the same filings give 0.83 on additions per customer. If its prices are generic, they apply as printed."
   # How each step of network growth is priced: line (a rebuilt line or second
   # circuits), feeder (a new feeder), transformer (a replaced or parallel
   # service transformer), regulator (a voltage regulator replaced by a larger
-  # one), none (priced at zero).
+  # one), regulator_bank (a line voltage regulator bank that is built), none
+  # (priced at zero).
   steps:
     reconductor: "line"
     new_feeder: "feeder"
     service_transformer: "transformer"
     regulator_rating: "regulator"
+    regulator: "regulator_bank"
     rebalance_phases: "none"
   line_assumption: "ASSUMPTION: a rebuilt or new line takes the price per metre of the DISCO row of its kind (rebuilt or new), level, phases and construction (overhead or underground) with the smallest ampacity at or above the ampacity of its new line code, or the row of the largest ampacity when none is above; among rows of equal ampacity, the row whose voltage is nearest."
   # A new feeder is priced as a new three-phase medium-voltage line of its
@@ -1134,6 +1235,74 @@ costs:
     dollar_year: 2025
     source: "https://www.sdge.com/sites/default/files/documents/2025-03/SDGE%20Updated%20Rule21%20Unit%20Cost%20guide%20-%202025.pdf"
   regulator_assumption: "ASSUMPTION: a voltage regulator replaced by a larger one costs USD 452,300, the price of a new 200 A voltage regulator in San Diego Gas & Electric's 2025 unit cost guide, in 2025 dollars. Southern California Edison's 2026 guide prints USD 309,000 and Pacific Gas and Electric's guide USD 304,520. The envelope of 0.71 to 1 applies."
+  # A line voltage regulator bank built by the coupling, by network growth or
+  # by the baseline review (step regulator; decision K116). The rows are those
+  # of the DISCO workbook of costs.prices: sheet voltage_regulators, row 3,
+  # "Add new voltage regulator transformer", 3 phases, 12.47 kV, 10000 kVA,
+  # 150000 USD/unit, and row 2, the same at 25 kV, 220000 USD/unit; sheet
+  # control_changes, row 5, "Add new voltage regulator controller", 15000
+  # USD/unit. The coupling writes the voltage class of a bank's units, line to
+  # neutral in kV, under class_kv in the detail of the item:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/35183e09888e0646dd44a9652465d222be15f2e4/docs/outputs.md
+  # The comparison values are not used by the code: San Diego Gas & Electric
+  # Unit Cost Guide dated March 31, 2025, page 2, Category 7, items 5 and 7;
+  # Southern California Edison Unit Cost Guide dated March 31, 2026, page 2,
+  # Category 7, items 5 and 6; Pacific Gas and Electric Company's Unit Cost
+  # Guide, updated March 2025, page 2, Category 7, item 5.
+  regulator_bank:
+    source: "https://github.com/NatLabRockies/disco/blob/d95fa671918f3b19181d76ffff52e53569525462/disco/extensions/upgrade_simulation/upgrades/Generic_DISCO_cost_database_v2.xlsx"
+    rows:
+      - voltage_kv: 12.47
+        price_usd: 150000
+        sheet: "voltage_regulators"
+        row: 3
+      - voltage_kv: 25
+        price_usd: 220000
+        sheet: "voltage_regulators"
+        row: 2
+    controller:
+      price_usd: 15000
+      sheet: "control_changes"
+      row: 5
+    units_per_bank: 3
+    unit: "USD/bank"
+    unit_class_key: "class_kv"
+    comparison:
+      - utility: "San Diego Gas & Electric"
+        item: "New Voltage Regulator 200A"
+        price_usd: 452300
+        dollar_year: 2025
+        source: "https://www.sdge.com/sites/default/files/documents/2025-03/SDGE%20Updated%20Rule21%20Unit%20Cost%20guide%20-%202025.pdf"
+      - utility: "San Diego Gas & Electric"
+        item: "New Voltage Regulator 600A Padmount with two switches"
+        price_usd: 1530300
+        dollar_year: 2025
+        source: "https://www.sdge.com/sites/default/files/documents/2025-03/SDGE%20Updated%20Rule21%20Unit%20Cost%20guide%20-%202025.pdf"
+      - utility: "Southern California Edison"
+        item: "12/16 kV regulator 3-228s"
+        price_usd: 309000
+        dollar_year: 2026
+        source: "https://www.sce.com/sites/default/files/custom-files/PDF_Files/Attachment_A-Unit_Cost_Guide_2026.pdf"
+      - utility: "Southern California Edison"
+        item: "33 kV Regulator 3-690/722"
+        price_usd: 472000
+        dollar_year: 2026
+        source: "https://www.sce.com/sites/default/files/custom-files/PDF_Files/Attachment_A-Unit_Cost_Guide_2026.pdf"
+      - utility: "Pacific Gas and Electric"
+        item: "New Regulator- Closed Delta"
+        price_usd: 304520
+        dollar_year: 2025
+        source: "https://www.pge.com/content/dam/pge/docs/about/doing-business-with-pge/wdt-unit-costs.pdf"
+  regulator_bank_assumption: "ASSUMPTION: a line voltage regulator bank built by the coupling costs the DISCO price of a new three-phase voltage regulator of 10,000 kVA at the voltage nearest to the feeder's (USD 150,000 at 12.47 kV, USD 220,000 at 25 kV) plus one new voltage regulator controller (USD 15,000), in the dollar year of the DISCO table. A bank of fewer than three single-phase units is priced at its units over 3 of that sum, and a bank of more than three in the same proportion. The feeder's voltage is the voltage class of the bank's units, which the coupling gives line to neutral, times the square root of 3. San Diego Gas & Electric's 2025 guide prints USD 452,300 for a new 200 A regulator and USD 1,530,300 for a 600 A padmount regulator with two switches, Southern California Edison's 2026 guide USD 309,000 for a 12/16 kV regulator and USD 472,000 for a 33 kV regulator, and Pacific Gas and Electric's 2025 guide USD 304,520 for a new closed-delta regulator. The envelope of 0.71 to 1 applies."
+  # The one-time repair of a circuit before any adoption (decision K116): the
+  # items of the coupling's baseline review, in the files the coupling writes
+  # in the review folder of each season
+  # (https://github.com/DeltaE/dss-eulp-coupling/blob/35183e09888e0646dd44a9652465d222be15f2e4/docs/outputs.md,
+  # "Baseline review"). dxsew.costs.repair prices them.
+  repair:
+    items_file: "baseline_review_items.csv"
+    built_file: "baseline_review_built.yaml"
+  repair_assumption: "ASSUMPTION: the repair of a circuit before any adoption is costed once, as the sum over both seasons of the items of the coupling's baseline review, each priced by the rules of the items of network growth. Each season's review repairs its own day from the same starting circuit, so the summer items are added to the winter items even where the winter repair would already serve the summer day. The repair is reported as its own line: it enters no mix's cost, no present value and no comparison of strategies, and each mix's own growth keeps the rule of the larger season."
   # A substation transformer unit (decision K90). Public Advocates Office,
   # Distribution Grid Electrification Model 2025, page 50, Table 2-5:
   # https://www.publicadvocates.cpuc.ca.gov/-/media/cal-advocates-website/files/press-room/reports-and-analyses/251030-public-advocates-office-distribution-grid-electrification-model-2025.pdf
@@ -1191,12 +1360,83 @@ costs:
       limit_assumption: "ASSUMPTION: under Flex at its limit the programme cost per managed car is USD 440.92 per year, the source's value at 60 % of eligible vehicles enrolled. 60 % is the round enrolment next to 61 %, the highest the source prices, at USD 515.68. The source's cost rises with enrolment and this strategy manages every car, so the value is a low end."
     homes:
       # A managed home is a home whose heat pump keeps its fuel backup or a
-      # home with a battery, under Flex at its limit. No programme cost per
-      # managed home is set, so the tables leave it empty and the break-even
-      # payment stands alone.
+      # home with a battery, under Flex at its limit. Its programme cost is one
+      # of the options below (decision K114); option names the one of the
+      # tables of record, and dxsew.costs.tables can set it for one run with
+      # --home-programme. Every Flex total is also written under each option,
+      # beside the break-even payment. An option holds per_device_year_usd
+      # (paid each year for each managed home), per_device_once_usd (paid once
+      # when a home joins) or per_kw_season_usd (paid each year per kW of the
+      # reduction in the column reduction_column of the circuits table of a
+      # pass, in the season named). Its parts are added by the code.
       count_column: "homes_fuel_backup_or_storage"
       managed_under: ["flex_limit"]
-      cost_per_device_year: {}
+      option: "austin"
+      options:
+        austin:
+          # City of Austin, news release of March 9, 2026, "Austin Energy's
+          # Power Partner Thermostat program boosts enrollment incentives":
+          # "A $75 enrollment incentive, increased from $50 per thermostat.
+          # A $30 annual recurring bill credit, up from $25."
+          source: "https://www.austintexas.gov/news/austin-energys-power-partner-thermostat-program-boosts-enrollment-incentives"
+          dollar_year: 2026
+          per_device_year_usd:
+            annual_bill_credit: 30
+          per_device_once_usd:
+            enrolment_incentive: 75
+          covers: "The payments to the customer: USD 75 once for each thermostat that joins and USD 30 a year for each thermostat that stays enrolled."
+          leaves_out: "The utility's administration, marketing and evaluation, the platform that sends the events, and the separate rebate of USD 50 on the purchase of a thermostat."
+          payment_assumption: "ASSUMPTION: a managed home is paid as one thermostat of Austin Energy's Power Partner programme: USD 75 once when it joins and USD 30 for each year it is managed, the values of March 2026, taken as printed and not brought to dollars of the report year. Homes join in equal numbers each year, as the count of managed homes rises in a straight line; in the upper value every home joins in year 1. The payment to the customer is the whole cost counted, so the cost of the programme is a low end."
+        brattle:
+          # The Brattle Group for GridLab, California's Virtual Power
+          # Potential: How Five Consumer Technologies Could Improve the State's
+          # Energy Affordability, Volume II: Technical Appendix, April 2024,
+          # page 17 of the file (printed page 16), Table 5, "Base case
+          # per-customer program costs ($2023)": Smart Thermostat (new tstat),
+          # Residential, incremental DERMS cost $6 per participant-year and
+          # cost-effective incentive $27.0 per participant-year; Smart
+          # Thermostat (BYO), Residential, $6 and $21.8. Page 16 of the file:
+          # "We assume $75,000 per program start-up costs and a staffing
+          # resource assumption of four full-time equivalents compensated at
+          # $150k/yr allocated across all programs. An additional $50 per
+          # participant up-front marketing cost is included as well. These
+          # costs do not vary by program and are excluded from Table 5."
+          source: "https://gridlab.org/wp-content/uploads/2024/04/Californias-Virtual-Power-Potential-Vol-II-Technical-Appendix.pdf"
+          dollar_year: 2023
+          per_device_year_usd:
+            incentive: 27.0
+            software: 6
+          incentive_bring_your_own_usd: 21.8
+          covers: "The incentive to the participant (USD 27.0 a year with a new thermostat; USD 21.8 with a thermostat the customer already has) and USD 6 a year per participant for the software that manages the devices (DERMS), in 2023 dollars."
+          leaves_out: "USD 50 of up-front marketing per participant, USD 75,000 of start-up cost per programme and four full-time staff at USD 150,000 a year across all programmes, which the source keeps out of its Table 5."
+          payment_assumption: "ASSUMPTION: under the option brattle a managed home costs USD 33.0 a year, the incentive of a new smart thermostat (USD 27.0) plus the software cost per participant (USD 6) of the source's Table 5 for California, in 2023 dollars, taken as printed and not brought to dollars of the report year. With the incentive of a thermostat the customer already has (USD 21.8) the cost would be USD 27.8 a year."
+        oncor_per_kw:
+          # Oncor Electric Delivery, Residential Load Management Standard
+          # Offer Program, program manual. The 2022 manual (dated 3/24/2022;
+          # https://eepm.oncor.com/spportal/Documents/CurrentYear/RLM%20Program%20Manual.pdf),
+          # page 5, section 2.3: "2022 Program Incentive Budget $1,050,000",
+          # "2022 Program Demand Savings Goal 35,000 kW", "Demand Reduction
+          # for the Summer Peak Period $30/kW", "Incentives are based on the
+          # average actual demand reduction achieved by the participant across
+          # all events during the summer peak period"; page 3: the summer peak
+          # period "occurs between 1 p.m. Central Time (CT) and 7 p.m. CT from
+          # June 1, 2022, through September 30, 2022, excluding weekends and
+          # federal holidays", and the incentives go "to eligible companies who
+          # aggregate residential customers". The value below is that of the
+          # 2024 manual named by source (see value_assumption).
+          source: "https://www.oncor.com/content/dam/oncorwww/eepm/documents/residential-resources/2024/2024%20RLM%20Program%20Manual%203-28-24.pdf.coredownload.pdf"
+          dollar_year: 2024
+          per_kw_season_usd: 35
+          # Column of the circuits table of a pass with the average reduction
+          # of the managed homes over the event hours of the season's day, in
+          # kW. No pass table holds it yet: the feeder-head curve of a circuit
+          # run holds the cars and the homes together. Without the column the
+          # option is written empty with its reason.
+          reduction_column: "homes_event_reduction_kw"
+          season: "summer"
+          covers: "The incentive paid to the company that aggregates the homes, per kW of average load reduction over the events of a summer season (events between 1 and 7 p.m., June to November)."
+          leaves_out: "The utility's administration and evaluation: the USD 1.4 million of the manual is an incentive budget for a goal of 40,000 kW. What the aggregator pays the customer is not known."
+          value_assumption: "ASSUMPTION: under the option oncor_per_kw the programme costs USD 35 per kW of the managed homes' average load reduction between 1 and 7 p.m. of the summer day, each year. USD 35 per kW, the months June to November, the incentive budget of USD 1.4 million and the goal of 40,000 kW are the values decision K114 gives for Oncor's 2024 manual; its file could not be opened when this setting was written, so they were not read at their source. The 2022 manual of the same programme, which was opened, prints USD 30 per kW, a budget of USD 1,050,000 and a goal of 35,000 kW."
   programme_timing_assumption: "ASSUMPTION: the number of managed devices rises in a straight line from zero in year 0 to the count of the year-20 run, and the programme cost is paid each year on that year's count. Paying on the full count in every year is reported as the upper value."
   scaling_assumption: "ASSUMPTION: a feeder's cost and its curve at the feeder head are its representative's times the ratio of the feeder's fitted real load to the representative's real load."
   # Strategy the Flex strategies are compared with in the break-even table.

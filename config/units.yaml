@@ -66,3 +66,6 @@ percent_per_unit: 100
 
 # Kilovolt-amperes per megavolt-ampere: Table 5, kilo 10^3 and mega 10^6.
 kva_per_mva: 1000.0
+
+# Volts per kilovolt: Table 5, kilo 10^3.
+volts_per_kv: 1000.0
