@@ -59,3 +59,10 @@ wye_voltage_ratio_squared: 3.0
 # county GEOID: U.S. Census Bureau, "State FIPS codes",
 # https://www2.census.gov/geo/docs/reference/state.txt
 fips_state_digits: 2
+
+# Percent in one: NIST SP 811, section 7.10.2, "the symbol % (percent) ... 1 % = 0.01".
+# https://www.nist.gov/pml/special-publication-811/nist-guide-si-chapter-7-rules-and-style-conventions-expressing-values
+percent_per_unit: 100
+
+# Kilovolt-amperes per megavolt-ampere: Table 5, kilo 10^3 and mega 10^6.
+kva_per_mva: 1000.0
