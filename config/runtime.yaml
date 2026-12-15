@@ -43,6 +43,7 @@ chunksize:
   frame: 16               # substations per task of the frame reader
   trust: 16               # substations per task of the zone counts
   features: 32            # feeders per task of the feature reader
+  buildings: 16           # building files per task of the building choice's reader
 
 # Floor of a denominator in relative differences, so a zero kW never divides.
 relative_floor: 1.0e-12
