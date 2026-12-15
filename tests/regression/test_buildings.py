@@ -165,6 +165,8 @@ def test_search_keeps_every_building_under_its_cap():
     caps = bs.caps_of(d, "0.25")
     assert all(max(n for _b, n in items) <= caps[key][0] for key, items in alloc.items())
     assert info["stop"] == "no move helps" and info["repair_shapes_stuck"] == 0
+    assert (info["fit_sse_start"] == info["fit_sse_after_repair"]) == (info["repair_moves"] == 0)
+    assert info["fit_sse_end"] <= info["fit_sse_after_repair"]
     row = bs.gate(d, alloc, 0.9, True, "0.25")
     assert row["passed"] and row["shapes_over_cap"] == 0 and row["customers"] == int(d.sh["customers"].sum())
 

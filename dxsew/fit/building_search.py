@@ -198,7 +198,8 @@ def search(d: Data, start: dict, seed: int, h_fit: np.ndarray, t_fit: np.ndarray
     ``h_fit`` (buildings x fit hours) and ``t_fit`` (fit hours) are the only data
     it reads about hours. ``heat`` turns the heating limit on, ``share`` is the
     diversity share (None for no cap). Returns the allocation
-    {(representative, shape): [(bldg_id, count), ...]} and the run's record.
+    {(representative, shape): [(bldg_id, count), ...]} and the run's record, with
+    the error of the start (``fit_sse_start``), after the repair and at the end.
     """
     t0 = time.time()
     classes = d.classes
@@ -278,6 +279,7 @@ def search(d: Data, start: dict, seed: int, h_fit: np.ndarray, t_fit: np.ndarray
         err = tt - mt * mt / mm
 
     repair_moves, repair_stuck, compensations = 0, 0, 0
+    err_start = err
 
     def compensate(k, skip):
         """One move into class k in another shape of homes, allowed by both limits, lowest error."""
@@ -366,7 +368,7 @@ def search(d: Data, start: dict, seed: int, h_fit: np.ndarray, t_fit: np.ndarray
     out = {}
     for s in shapes:
         out[s["key"]] = [(s["subset"][j], int(s["c"][j])) for j in np.nonzero(s["c"])[0]]
-    return out, {"passes": passes, "moves": moves, "stop": stop, "fit_sse_start": history[0][-1],
+    return out, {"passes": passes, "moves": moves, "stop": stop, "fit_sse_start": err_start,
                  "fit_sse_end": err, "seconds": time.time() - t0, "history": history,
                  "repair_moves": repair_moves, "repair_shapes_stuck": repair_stuck,
                  "repair_compensating_moves": compensations,
