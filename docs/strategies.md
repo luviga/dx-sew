@@ -46,11 +46,12 @@ Network growth runs in every pass with the steps and limits of the base settings
 
 1. `mixes_<name>.yaml`, one mix per adoption level, in the form of the coupling's mixes file. `shares` gives the strategy's heat pump group the level's share, the group without a heat pump (`adoption.no_heat_pump_group`) the rest and every other group 0. `ev_split` is `{controlled: <share>, uncontrolled: 1 - <share>}`. The other keys are the level's own, and each key of `adoption.seed_keys` takes `adoption.seed`. The rest of a share is computed in decimal digits, so 1 - 0.8 is written as 0.2.
 2. `settings_<name>/`, a settings folder for `run_case.py --settings` (coupling README, "Settings from a caller"):
-   - `topology_registry.yaml`, `given_days.csv` and `growth.yaml`: byte copies of the base folder's files;
+   - `topology_registry.yaml` and `given_days.csv`: byte copies of the base folder's files;
+   - `growth.yaml`: the base folder's file with `case` set to the case of record and the four keys of `rates` set to the rates of the area's census division ([growth.md](growth.md)); every other key and comment stays, and a base file that already sets a rate stops the command;
    - `local.yaml`: the base keys, with `runs_root` set to the absolute folder given;
    - `pipeline_config.yaml`: the base keys, with `ev_control` and `der_sizing.storage_view` of the strategy;
    - `defaults.yaml`: `mixes_file`, the absolute path of the mixes file. The mixes file sits beside the folder, not in it, because the coupling stops on a `.yaml` file it does not know in a settings folder.
-3. `strategy_<name>.json`: the four settings of the strategy, the two sources, the sentences of the adoption levels and of the strategy word for word, and the paths written.
+3. `strategy_<name>.json`: the four settings of the strategy, the two sources, the growth rates written with the row of each in the table of rates, the sentences of the adoption levels, of the strategy and of the growth rates word for word, and the paths written.
 
 The folders of two strategies written from the same base differ only in `runs_root`, in `defaults.yaml` and in the two keys of `pipeline_config.yaml`. Their mixes files are equal in every adoption value and seed and differ only in the split of `shares` between `dm` and `un` and in `ev_split`.
 
