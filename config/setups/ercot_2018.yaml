@@ -621,7 +621,7 @@ buildings:
       - name: "natural_gas"
         fuel: "Natural Gas"
       - name: "other"
-    heat_pump_assumption: "ASSUMPTION: the survey's central heat pump is the metadata's Ducted Heat Pump with electricity as its fuel, and every central heat pump of the survey runs on electricity. A home with a heat pump without ducts counts as other electric heating, because the survey's state table has no row for it."
+    heat_pump_assumption: "ASSUMPTION: the survey's central heat pump is the metadata's Ducted Heat Pump with electricity as its fuel, and every central heat pump of the survey runs on electricity. A home with a heat pump without ducts counts as other electric heating."
     other_assumption: "ASSUMPTION: homes on a fuel other than electricity and natural gas, and homes without heating, form one class, other. The metadata has homes on propane, fuel oil and other fuels and a few with no fuel stated; all of them fall in this class."
     # Reference mix: U.S. Energy Information Administration, Residential
     # Energy Consumption Survey 2020, state tables (final release March 2023),
@@ -648,20 +648,20 @@ buildings:
     # weighted share of a class and its reference share (0.01 is one
     # percentage point).
     tolerance: 0.01
-    tolerance_assumption: "ASSUMPTION: the weighted heating mix stays within 1 percentage point of the reference in every class (decision K111). The survey publishes the homes of a state in units of 10,000, so its shares carry about a tenth of a point; one point leaves the search room to move and keeps the mix at the reference for every use the build makes of it."
+    tolerance_assumption: "ASSUMPTION: the weighted heating mix stays within 1 percentage point of the reference in every class (decision K111). The survey publishes the homes of a state in units of 10,000, so its shares carry about a tenth of a point; one point is ten times that and leaves the search room to move."
   # Largest share of a load shape's customers that one building may carry:
   # no building serves more than ceil(share x customers) of them. Written as
   # text so that the product is exact. A shape whose sample is too small for
   # the cap takes ceil(customers / buildings of the sample).
   diversity_share: "0.25"
-  diversity_share_assumption: "ASSUMPTION: no building serves more than a quarter of the customers of a load shape, rounded up (decision K111), so that a shape with four or more customers is served by at least four buildings and the customers of a shape do not all peak at the same moment. Of the two shares tried when the method was chosen, a quarter and a tenth, the quarter left the fit to the area's load closer."
+  diversity_share_assumption: "ASSUMPTION: no building serves more than a quarter of the customers of a load shape, rounded up (decision K111), so that a shape with three or more customers is served by at least three buildings where its sample holds that many, and the customers of a shape do not all peak at the same moment. Of the two shares tried when the method was chosen, a quarter and a tenth, decision K111 took the quarter."
   # A move is made only when it lowers the fit-hour squared error by more than
   # this share of the target's sum of squares.
   minimum_gain: 1.0e-12
-  minimum_gain_assumption: "ASSUMPTION: a move must lower the squared error by more than 1e-12 of the target's sum of squares, a floor just above the rounding of the sums, so that the search stops when no move helps and never trades moves of rounding size back and forth."
+  minimum_gain_assumption: "ASSUMPTION: a move must lower the squared error by more than 1e-12 of the target's sum of squares, a floor above the rounding error of the sums, so that the search stops when no move helps and never trades moves of rounding size back and forth."
   # Seconds after which a search stops at the end of the shape it is in.
   time_limit_s: 7200
-  time_limit_s_assumption: "ASSUMPTION: a search stops after 2 hours if moves still help. The limit is a guard: a run that reaches it is reported with the stop reason, and its list is not reproducible to the byte."
+  time_limit_s_assumption: "ASSUMPTION: a search stops after 2 hours if moves still help. The limit is a guard: a run that reaches it is reported with the stop reason, and its list may differ between two runs because it depends on the speed of the machine."
   # Months left out of the fit by the hold-out check (--holdout): every hour
   # whose start falls in one of them.
   holdout_months: [1, 7]
