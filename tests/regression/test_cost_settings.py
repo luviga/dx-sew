@@ -491,19 +491,45 @@ def test_the_break_even_table_gives_every_flex_total_under_each_home_programme_o
     assert row["pv_total_homes_austin"] == pytest.approx(row["pv_total"])
     assert row["pv_total_homes_brattle"] - row["pv_total_homes_oncor_per_kw"] == pytest.approx(
         row["pv_homes_programme_brattle"])
-    assert row["delta_c"] == pytest.approx(row["pv_total"] - row["pv_total_reference"])
+    assert row["delta_c"] == pytest.approx(row["pv_total_reference"] - row["pv_total"])
     assert row["delta_c_homes_austin"] == pytest.approx(row["delta_c"])
-    assert row["delta_c_homes_brattle"] - row["delta_c_homes_austin"] == pytest.approx(
+    assert row["delta_c_homes_austin"] - row["delta_c_homes_brattle"] == pytest.approx(
         row["pv_homes_programme_brattle"] - row["pv_homes_programme_austin"])
     cars = 10.0 * 3 + 4.0 * 3
-    assert row["delta_c"] == pytest.approx(-row["pv_avoided"] + present_value.programme(440.92, cars, 0.07, 20)
-                                           + row["pv_homes_programme_austin"])
+    assert row["delta_c"] == pytest.approx(row["pv_avoided"] - present_value.programme(440.92, cars, 0.07, 20)
+                                           - row["pv_homes_programme_austin"])
     assert row["break_even_payment"] == pytest.approx(
         row["pv_avoided"] / ((cars + homes) * present_value.ramp_factor(0.07, 20)))
     expected = table[(table["strategy"] == "flex_expected") & (table["scope"] == "all") & (table["envelope"] == 1.0)
                      & (table["discount_rate"] == 0.07)].iloc[0]
     assert expected["delta_c_homes_brattle"] == pytest.approx(expected["delta_c"])
     assert pd.isna(expected["programme_cost_per_homes_year"])
+
+
+def test_delta_c_is_the_reference_total_less_the_strategy_total_and_positive_when_the_strategy_costs_less(
+        run_tables, rule):
+    table = run_tables["breakeven"]
+    less = table["pv_total"] < table["pv_total_reference"]
+    assert less.any()
+    assert (table.loc[less, "delta_c"] > 0).all() and (table.loc[~less, "delta_c"] <= 0).all()
+    assert (table["delta_c"] == table["pv_total_reference"] - table["pv_total"]).all()
+    area = run_tables["costs_area"]
+    keys = ["mix", "scope", "envelope", "discount_rate"]
+    names = [f"pv_total_homes_{name}" for name in rule["programmes"]["homes"]["options"]]
+    reference = area[(area["strategy"] == rule["reference_strategy"]) & (area["timing"] == rule["timings"][0])]
+    merged = table.merge(reference[keys + names], on=keys, suffixes=("", "_reference"))
+    assert len(merged) == len(table)
+    for name in names:
+        delta = merged[name.replace("pv_total", "delta_c")]
+        assert (delta == merged[f"{name}_reference"] - merged[name]).all()
+    compact = run_tables["costs_settings"]
+    keys = ["mix", "scope", "envelope", "transformer_price_source", "escalation", "homes_programme_option"]
+    reference = compact[compact["strategy"] == rule["reference_strategy"]]
+    merged = compact.merge(reference[keys + ["pv_total"]], on=keys, suffixes=("", "_reference"))
+    assert len(merged) == len(compact)
+    assert (merged["delta_c"] == merged["pv_total_reference"] - merged["pv_total"]).all()
+    less = merged["pv_total"] < merged["pv_total_reference"]
+    assert less.any() and (merged.loc[less, "delta_c"] > 0).all()
 
 
 def test_the_option_per_kw_is_computed_when_the_circuits_table_holds_the_reduction(tmp_path, settings):

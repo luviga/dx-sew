@@ -1107,6 +1107,9 @@ costs:
   # dollar year. dxsew.costs.list_prices writes the file from the table named
   # below of the SQLite file of the record (download URL in
   # config/sources.yaml): one row per row of the table, nothing computed.
+  # inputs/nlr_transformer_prices_NOTICE.txt holds NLR's data notice
+  # (https://data.nlr.gov/node/339/license) word for word, which the notice
+  # asks to appear in every copy of the data.
   nlr_list:
     file: "inputs/nlr_transformer_prices.csv"
     source_key: "nlr_distribution_asset_database"
@@ -1411,8 +1414,14 @@ costs:
           leaves_out: "USD 50 of up-front marketing per participant, USD 75,000 of start-up cost per programme and four full-time staff at USD 150,000 a year across all programmes, which the source keeps out of its Table 5."
           payment_assumption: "ASSUMPTION: under the option brattle a managed home costs USD 33.0 a year, the incentive of a new smart thermostat (USD 27.0) plus the software cost per participant (USD 6) of the source's Table 5 for California, in 2023 dollars, taken as printed and not brought to dollars of the report year. With the incentive of a thermostat the customer already has (USD 21.8) the cost would be USD 27.8 a year."
         oncor_per_kw:
-          # Oncor Electric Delivery, Residential Load Management Standard
-          # Offer Program, program manual. The 2022 manual (dated 3/24/2022;
+          # Oncor Electric Delivery, "Residential Load Management Standard Offer
+          # Program (RLMSOP), 2024 Program Manual", dated 3/28/2024:
+          # https://oncor.com/content/dam/oncorwww/eepm/documents/residential-resources/2024/2024%20RLM%20Program%20Manual%203-28-24.pdf.coredownload.pdf
+          # Page 6: "Demand Reduction for the Summer Peak Period", USD 35 per kW.
+          # Page 5: "2024 Program Incentive Budget $1,400,000" and "2024 Program
+          # Demand Savings Goal 40,000 kW". Page 3: the summer peak period is
+          # 1 p.m. to 7 p.m. Central Time, 1 June to 30 November 2024.
+          # For comparison, the 2022 manual of the same programme (dated 3/24/2022;
           # https://eepm.oncor.com/spportal/Documents/CurrentYear/RLM%20Program%20Manual.pdf),
           # page 5, section 2.3: "2022 Program Incentive Budget $1,050,000",
           # "2022 Program Demand Savings Goal 35,000 kW", "Demand Reduction
@@ -1422,8 +1431,8 @@ costs:
           # period "occurs between 1 p.m. Central Time (CT) and 7 p.m. CT from
           # June 1, 2022, through September 30, 2022, excluding weekends and
           # federal holidays", and the incentives go "to eligible companies who
-          # aggregate residential customers". The value below is that of the
-          # 2024 manual named by source (see value_assumption).
+          # aggregate residential customers". The values below are those of the
+          # 2024 manual.
           source: "https://www.oncor.com/content/dam/oncorwww/eepm/documents/residential-resources/2024/2024%20RLM%20Program%20Manual%203-28-24.pdf.coredownload.pdf"
           dollar_year: 2024
           per_kw_season_usd: 35
@@ -1436,7 +1445,7 @@ costs:
           season: "summer"
           covers: "The incentive paid to the company that aggregates the homes, per kW of average load reduction over the events of a summer season (events between 1 and 7 p.m., June to November)."
           leaves_out: "The utility's administration and evaluation: the USD 1.4 million of the manual is an incentive budget for a goal of 40,000 kW. What the aggregator pays the customer is not known."
-          value_assumption: "ASSUMPTION: under the option oncor_per_kw the programme costs USD 35 per kW of the managed homes' average load reduction between 1 and 7 p.m. of the summer day, each year. USD 35 per kW, the months June to November, the incentive budget of USD 1.4 million and the goal of 40,000 kW are the values decision K114 gives for Oncor's 2024 manual; its file could not be opened when this setting was written, so they were not read at their source. The 2022 manual of the same programme, which was opened, prints USD 30 per kW, a budget of USD 1,050,000 and a goal of 35,000 kW."
+          value_assumption: "ASSUMPTION: under the option oncor_per_kw a managed home costs, in every year of the pass, USD 35 per kW of the managed homes' average load reduction from 1 p.m. to 7 p.m. Central Time on the summer day, the incentive of Oncor's 2024 Residential Load Management programme for its summer peak period of 1 June to 30 November. The rate is paid to the aggregator and holds none of Oncor's administration; the 2022 manual of the same programme paid USD 30 per kW, so the rate rose 17 percent in two years and a later year may pay more."
   programme_timing_assumption: "ASSUMPTION: the number of managed devices rises in a straight line from zero in year 0 to the count of the year-20 run, and the programme cost is paid each year on that year's count. Paying on the full count in every year is reported as the upper value."
   scaling_assumption: "ASSUMPTION: a feeder's cost and its curve at the feeder head are its representative's times the ratio of the feeder's fitted real load to the representative's real load."
   # Strategy the Flex strategies are compared with in the break-even table.

@@ -420,9 +420,10 @@ def breakeven_table(area: pd.DataFrame, rule: dict) -> pd.DataFrame:
     The present value avoided is that of the wires and substation units under the reference
     strategy minus that under the Flex strategy, both at the first timing of ``costs.timings``. The
     payment is the present value avoided over the sum over the years of the managed devices, in
-    dollars per managed device per year. ``delta_c`` is the total of the Flex strategy less that of
-    the reference strategy, wires, substation units and programmes together; it is also written
-    under each option of a programme with options, in ``delta_c_<kind>_<option>``.
+    dollars per managed device per year. ``delta_c`` is the total of the reference strategy less
+    that of the Flex strategy, wires, substation units and programmes together, positive when the
+    Flex strategy costs less in all; it is also written under each option of a programme with
+    options, in ``delta_c_<kind>_<option>``.
     """
     years, reference = rule["horizon_years"], rule["reference_strategy"]
     central = area[area["timing"] == rule["timings"][0]]
@@ -449,7 +450,7 @@ def breakeven_table(area: pd.DataFrame, rule: dict) -> pd.DataFrame:
         row.update({column: rule[column] for column in SETTING_COLUMNS})
         row.update({"pv_total_reference": float(ref["pv_total"]), "pv_total": item["pv_total"],
                     "total_leaves_out": item["total_leaves_out"],
-                    "delta_c": float(item["pv_total"] - ref["pv_total"])})
+                    "delta_c": float(ref["pv_total"] - item["pv_total"])})
         for kind in option_kinds(rule):
             programme = rule["programmes"][kind]
             row[f"{kind}_programme_option"] = programme["option"]
@@ -458,7 +459,7 @@ def breakeven_table(area: pd.DataFrame, rule: dict) -> pd.DataFrame:
             for name in programme["options"]:
                 row[f"pv_{kind}_programme_{name}"] = item[f"pv_{kind}_programme_{name}"]
                 row[f"pv_total_{kind}_{name}"] = item[f"pv_total_{kind}_{name}"]
-                row[f"delta_c_{kind}_{name}"] = float(item[f"pv_total_{kind}_{name}"] - ref[f"pv_total_{kind}_{name}"])
+                row[f"delta_c_{kind}_{name}"] = float(ref[f"pv_total_{kind}_{name}"] - item[f"pv_total_{kind}_{name}"])
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -556,7 +557,7 @@ def settings_rows(base: pd.DataFrame, rule: dict) -> pd.DataFrame:
 
     The rows are those of the first timing of ``costs.timings`` and of ``costs.central_rate``. The
     programme cost is the present value of the programmes that have a cost; ``delta_c`` is the
-    total less that of the reference strategy.
+    total of the reference strategy less that of the strategy.
     """
     area = area_table(base, rule)
     area = area[(area["timing"] == rule["timings"][0]) & (area["discount_rate"] == rule["central_rate"])]
@@ -575,7 +576,7 @@ def settings_rows(base: pd.DataFrame, rule: dict) -> pd.DataFrame:
                     "pv_wires": item["pv_wires"], "pv_substation_units": item["pv_substation_units"],
                     "pv_programmes": programmes, "pv_total": item["pv_total"],
                     "total_leaves_out": item["total_leaves_out"],
-                    "delta_c": float(item["pv_total"] - reference[tuple(item[key] for key in keys)]),
+                    "delta_c": float(reference[tuple(item[key] for key in keys)] - item["pv_total"]),
                     "timing": item["timing"], "discount_rate": item["discount_rate"]})
         for kind in option_kinds(rule):
             row[f"{kind}_programme_note"] = item[f"{kind}_programme_note"]
