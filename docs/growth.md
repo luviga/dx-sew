@@ -112,6 +112,8 @@ The line of `case` and the entries of `rates` are replaced where they stand, or 
 
 `strategy_<name>.json` records the division, the case, the table file, each rate written with its row in the table file (the header is row 1), and the sentences of the block `growth_rates` word for word.
 
+With `--growth-division <region>` the command writes the rates of another region of the table for that run only, as a sensitivity (decision K117). The passes of record take `growth_rates.division`; `growth_rates.sensitivity_divisions` lists the regions the option accepts, `united_states` (the nation, whose rates are those of the coupling's file) in the setup of record. The comment line above `rates` and `strategy_<name>.json` then name the region written. A region the setup does not list stops the command before anything is written, and without the option nothing changes.
+
 ## Limits
 
 - The four rules above. Each is the nearest published series, not a published value of the quantity.

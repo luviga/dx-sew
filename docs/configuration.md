@@ -324,6 +324,7 @@ The yearly growth rates of a pass by census division (decision K110), commands `
 | `division`, `division_source` | Census division of the area's state, as a key of `table.regions`, and the list of the divisions and their states. Sentence `division_assumption`: the division's rates stand for every circuit of the area |
 | `case` | Case whose rates a pass takes (the case of record), a key of `table.cases` |
 | `sensitivity_cases` | Cases kept beside it as sensitivities |
+| `sensitivity_divisions` | Regions of `table.regions` whose rates `dxsew.runs.strategy` writes for one run, with `--growth-division <region>`, in place of those of `division`, as a sensitivity (decision K117) |
 | `table_file` | Path of the table of rates from the project root |
 | `table.start_year`, `table.end_year`, `table.decimals` | The two years of a rate and the decimals it is rounded to, those of the coupling's `configs/growth.yaml` |
 | `table.written_digits` | Significant digits of the numbers in the table file |
