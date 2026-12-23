@@ -40,6 +40,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `inputs/state_fips.csv` | State FIPS code by postal code (U.S. Census Bureau) | by hand from the source named in the setup | `dxsew.frame.veto` (report) |
 | `inputs/disco_prices.csv` | Rows of the NREL DISCO generic cost table that a built item can take, each with its price, unit, permalink, sheet and row | `dxsew.costs.prices` (main) | `dxsew.costs.items`, `dxsew.costs.tables`, `dxsew.costs.repair` |
 | `inputs/nlr_transformer_prices.csv` | Rows of the transformer table of NLR's Distribution Asset and Cost Database (https://doi.org/10.7799/17402408, Creative Commons Attribution 4.0), each with its phases, kVA, primary voltage, mounting, list price and source | `dxsew.costs.list_prices` (main) | `dxsew.costs.items`, `dxsew.costs.tables`, `dxsew.costs.repair` |
+| `inputs/nlr_transformer_prices_NOTICE.txt` | NLR's data notice (https://data.nlr.gov/node/339/license), word for word under the title, authors, DOI and pages of the database, which goes with every copy of `inputs/nlr_transformer_prices.csv` | by hand from the page named in it | people |
 
 ### dxsew/
 

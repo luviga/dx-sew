@@ -66,7 +66,7 @@ A line row is low voltage when its voltage is below `costs.prices.low_voltage_be
 
 **Service transformers** (`transformer_assumption`). A unit whose kVA changed is bought `count` times; a parallel unit of the same kVA `count` minus `count_before` times. Under the source `disco` the row is the one of the same phases and kVA whose voltages are nearest, by the sum of the absolute differences of the primary and of the secondary voltage in kV. A kVA with no row takes the next larger kVA. The rows of 150 and 300 kVA stay as the workbook prints them.
 
-Under the source `nlr_list` (`nlr_list.match_assumption`) the price is the median list price of the pole-mounted and pad-mounted units of the NLR table with the same phases, the same kVA and a primary voltage in the same class. The classes are those of `nlr_list.primary_classes`, by line-to-line voltage (`primary_classes_assumption`); the winding voltage of a single-phase unit is taken times the square root of 3. The medians of the pole-mounted and of the pad-mounted units alone are written beside the price, in `list_price_pole` and `list_price_pad`, as NLR's range. An item with no NLR row of its phases, kVA and class keeps the DISCO row; the items table marks it in `price_fallback` and the tables count it in `transformer_fallback_items`. An NLR price is a list price of the equipment alone, with no installation and no dollar year: it takes no escalation factor (`nlr_list.dollar_year_assumption`) and is never used for another kind of item.
+Under the source `nlr_list` (`nlr_list.match_assumption`) the price is the median list price of the pole-mounted and pad-mounted units of the NLR table with the same phases, the same kVA and a primary voltage in the same class. The classes are those of `nlr_list.primary_classes`, by line-to-line voltage (`primary_classes_assumption`); the winding voltage of a single-phase unit is taken times the square root of 3. The medians of the pole-mounted and of the pad-mounted units alone are written beside the price, in `list_price_pole` and `list_price_pad`, as NLR's range. An item with no NLR row of its phases, kVA and class keeps the DISCO row; the items table marks it in `price_fallback` and the tables count it in `transformer_fallback_items`. An NLR price is a list price of the equipment alone, with no installation and no dollar year: it takes no escalation factor (`nlr_list.dollar_year_assumption`) and is never used for another kind of item. NLR's data notice, which asks to appear in every copy of the data, is beside the price file, word for word, in `inputs/nlr_transformer_prices_NOTICE.txt`.
 
 **A voltage regulator replaced by a larger one** (step `regulator_rating`) costs `costs.regulator.price_usd` (`regulator_assumption`).
 
@@ -113,11 +113,11 @@ Present value of a payment b made once for each managed device in the year it jo
     ramp:  sum over t = 1 to T of b x (N / T) / (1 + r)^t
     upper: b x N / (1 + r)
 
-Difference in cost of a Flex strategy against the reference strategy, with PV_total the present value of the wires, the substation units and the programmes that have a cost, at even timing:
+Difference in cost of the reference strategy against a strategy, with PV_total the present value of the wires, the substation units and the programmes that have a cost, at even timing:
 
-    delta C = PV_total_flex - PV_total_reference
+    delta C = PV_total_reference - PV_total_strategy
 
-It is negative when the Flex strategy costs less in all. It equals the programme cost of the Flex strategy less the present value it avoids.
+It is positive when the strategy costs less in all, and `pv_avoided` is its wires and substation part. It equals the present value a Flex strategy avoids less its programme cost.
 
 Break-even payment of a Flex strategy, in dollars per managed device per year:
 
