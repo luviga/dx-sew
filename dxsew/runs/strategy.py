@@ -3,7 +3,7 @@
 Run from the repository::
 
     uv run python -m dxsew.runs.strategy --strategy <name> --base-settings <folder> \\
-        --runs-root <absolute folder> --out <folder> [--setup <id>]
+        --runs-root <absolute folder> --out <folder> [--growth-division <region>] [--setup <id>]
 
 A strategy is one way of running the devices of a circuit; a pass is the set of
 cases run under one strategy. The setup block ``adoption`` holds the adoption
@@ -24,14 +24,17 @@ The command writes, and never overwrites:
   ``growth.yaml`` is the base folder's file with ``case`` set to the case of record
   and the keys of ``rates`` set to the rounded rates of the area's census division
   (setup block ``growth_rates``, docs/growth.md); every other line stays, and a base
-  file that already sets a rate stops the command.
+  file that already sets a rate stops the command. With ``--growth-division <region>``
+  the rates are those of that region of the table for this run only; the region is
+  the division of the setup or one of ``growth_rates.sensitivity_divisions``, and any
+  other region stops the command before anything is written.
   ``local.yaml`` holds the base keys with ``runs_root`` set to the folder given.
   ``pipeline_config.yaml`` holds the base keys with ``ev_control`` and
   ``der_sizing.storage_view`` of the strategy. ``defaults.yaml`` holds ``mixes_file``,
   the absolute path of the mixes file.
 - ``<out>/strategy_<name>.json``: the strategy, its sentence, the sentence of the
-  adoption levels and those of the growth rates, word for word, the rates written
-  with the row of each in the table of rates, and the files written.
+  adoption levels and those of the growth rates, word for word, the region and the
+  rates written with the row of each in the table of rates, and the files written.
 """
 
 from __future__ import annotations
@@ -114,15 +117,35 @@ def pipeline_settings(base: dict, strategy: dict) -> dict:
     return pipeline
 
 
-def growth_settings(settings: dict, table: Path | None = None) -> dict:
-    """The census division, the case of record and its rounded rates, each with its row in the table of rates.
+def growth_region(settings: dict, division: str | None = None) -> str:
+    """The region of the table of rates a run takes: the division of the setup, or ``division`` when given.
 
-    ``table`` is the table file; default: ``growth_rates.table_file`` under the project root.
+    ``division`` must be the division of the setup or one of ``growth_rates.sensitivity_divisions``;
+    any other region stops with a ValueError.
     """
     block = settings["growth_rates"]
+    if division is None:
+        return block["division"]
+    allowed = [block["division"], *block["sensitivity_divisions"]]
+    if division not in allowed:
+        raise ValueError(f"growth division {division!r} is neither growth_rates.division nor one of "
+                         f"growth_rates.sensitivity_divisions of the setup ({', '.join(allowed)}); "
+                         "nothing is written")
+    return division
+
+
+def growth_settings(settings: dict, table: Path | None = None, division: str | None = None) -> dict:
+    """The region, the case of record and its rounded rates, each with its row in the table of rates.
+
+    ``table`` is the table file; default: ``growth_rates.table_file`` under the project root.
+    ``division`` is the region whose rates are taken (``growth_region``); default: the census
+    division of the setup.
+    """
+    block = settings["growth_rates"]
+    region = growth_region(settings, division)
     path = Path(table) if table is not None else config.input_path(block["table_file"])
-    rates = rates_of(read_rates(path), block["division"], block["case"], block["table"]["quantities"])
-    return {"division": block["division"], "case": block["case"], "source": block["source"],
+    rates = rates_of(read_rates(path), region, block["case"], block["table"]["quantities"])
+    return {"division": region, "case": block["case"], "source": block["source"],
             "table_file": block["table_file"] if table is None else path.as_posix(), "rates": rates}
 
 
@@ -198,12 +221,16 @@ def sentences(settings: dict, name: str) -> dict:
 
 
 def write_strategy(settings: dict, name: str, base: Path, runs_root: Path, out: Path,
-                   table: Path | None = None) -> dict[str, Path]:
+                   table: Path | None = None, division: str | None = None) -> dict[str, Path]:
     """Write the mixes file, the settings folder and the record of one strategy; returns the paths.
 
-    ``table`` is the table of growth rates; default: the table file of the setup.
+    ``table`` is the table of growth rates; default: the table file of the setup. ``division`` is
+    the region of the table whose rates this run takes in place of those of the division of the
+    setup (``growth_region``); a region the setup does not list stops before anything is written.
     """
     base, out = Path(base), Path(out)
+    record_division = settings["growth_rates"]["division"]
+    region = growth_region(settings, division)
     strategy = strategy_of(settings, name)
     folder, mixes_path = out / f"settings_{name}", out / f"mixes_{name}.yaml"
     record_path = out / f"strategy_{name}.json"
@@ -214,8 +241,10 @@ def write_strategy(settings: dict, name: str, base: Path, runs_root: Path, out: 
                if not (base / file).is_file()]
     if missing:
         raise FileNotFoundError(f"{base} lacks {', '.join(missing)}")
-    growth = growth_settings(settings, table)
-    note = (f"Rates of the census division {growth['division']}, case {growth['case']}, percent a year, "
+    growth = growth_settings(settings, table, region)
+    held = (f"Rates of the census division {region}" if region == record_division else
+            f"Rates of the region {region}, a sensitivity to the census division {record_division}")
+    note = (f"{held}, case {growth['case']}, percent a year, "
             f"written by dxsew.runs.strategy from {growth['table_file']} (docs/growth.md).")
     growth_file = growth_text((base / GROWTH_FILE).read_bytes().decode("utf-8"), growth["case"],
                               {key: rate["rate_percent"] for key, rate in growth["rates"].items()}, note)
@@ -247,11 +276,19 @@ def main(argv: list[str] | None = None) -> int:
                         help="settings folder whose files and keys the strategy keeps")
     parser.add_argument("--runs-root", type=Path, required=True, help="absolute folder of the coupling runs")
     parser.add_argument("--out", type=Path, required=True, help="folder that receives the files of the strategy")
+    parser.add_argument("--growth-division",
+                        help="region of the table of growth rates whose rates this run takes in place of those "
+                             "of growth_rates.division; one of growth_rates.sensitivity_divisions")
     config.add_setup_argument(parser)
     args = parser.parse_args(argv)
     config.use_setup(args.setup)
     settings = load_sample_settings()
-    written = write_strategy(settings, args.strategy, args.base_settings, args.runs_root, args.out)
+    try:
+        growth_region(settings, args.growth_division)
+    except ValueError as error:
+        parser.error(str(error))
+    written = write_strategy(settings, args.strategy, args.base_settings, args.runs_root, args.out,
+                             division=args.growth_division)
     for text in sentences(settings, args.strategy).values():
         print(text)
     for path in written.values():

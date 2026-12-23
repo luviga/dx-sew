@@ -995,6 +995,12 @@ growth_rates:
   # and high its High Economic Growth case.
   case: "moderate"
   sensitivity_cases: ["low", "high"]
+  # Regions of the table whose rates one run can take in place of those of
+  # the division, as a sensitivity (decision K117): dxsew.runs.strategy
+  # writes them with --growth-division <region>. united_states is the
+  # nation, whose rates are those of the coupling's file. The passes of
+  # record take the division above.
+  sensitivity_divisions: ["united_states"]
   # The table of the rates, built by dxsew.runs.growth_rates from the files
   # named under table.
   table_file: "inputs/aeo2026_growth_rates.csv"

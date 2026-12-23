@@ -288,6 +288,8 @@ def test_the_setup_block_and_the_tracked_table_agree():
     assert block["division"] in rule["regions"] and block["division"] != rule["nation"]
     assert block["case"] in rule["cases"] and set(block["sensitivity_cases"]) < set(rule["cases"])
     assert block["case"] not in block["sensitivity_cases"]
+    assert block["sensitivity_divisions"] == [rule["nation"]] and rule["nation"] in rule["regions"]
+    assert block["division"] not in block["sensitivity_divisions"]
     assert list(rule["quantities"]) == ["households", "use_per_household", "floorspace", "use_per_ft2"]
     for key in [rule["series_key"], *(key for entry in rule["cases"].values() for key in entry["tables"].values())]:
         assert sources[key]["url"].startswith("https://www.eia.gov/")
@@ -454,3 +456,73 @@ def test_the_settings_writer_writes_nothing_when_the_base_sets_a_rate_or_a_rate_
     with pytest.raises(KeyError):
         strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out", table=other)
     assert not (tmp_path / "out").exists()
+
+
+def test_the_option_writes_the_rates_of_a_sensitivity_region_and_records_it(base, tmp_path):
+    settings = copy.deepcopy(config.load_setup())
+    settings["growth_rates"]["sensitivity_divisions"] = ["elsewhere"]
+    block = settings["growth_rates"]
+    table = made_up_rates_file(tmp_path / "rates.csv", settings)
+    written = strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out", table=table,
+                                      division="elsewhere")
+    text = (written["settings"] / "growth.yaml").read_bytes().decode("utf-8")
+    note = (f"Rates of the region elsewhere, a sensitivity to the census division {block['division']}, "
+            f"case {block['case']}, percent a year, written by dxsew.runs.strategy from {table.as_posix()} "
+            "(docs/growth.md).")
+    assert text == strategy.growth_text(BASE, block["case"], {quantity: "9.99" for quantity in RATES}, note)
+    assert f"# {note}\nrates:\n" in text
+    assert yaml.safe_load(text)["rates"] == {quantity: 9.99 for quantity in RATES}
+    record = json.loads(written["record"].read_text(encoding="utf-8"))
+    assert record["growth_rates"] == {
+        "division": "elsewhere", "case": block["case"], "source": block["source"], "table_file": table.as_posix(),
+        "rates": {quantity: {"rate_percent": "9.99", "row": row} for row, quantity in enumerate(RATES, start=2)}}
+    assert strategy.growth_settings(settings, table, "elsewhere") == record["growth_rates"]
+    assert strategy.growth_region(settings) == strategy.growth_region(settings, block["division"]) == block["division"]
+
+
+def test_a_region_the_setup_does_not_list_stops_the_command_and_writes_nothing(base, tmp_path, capsys):
+    settings = config.load_setup()
+    assert "elsewhere" not in settings["growth_rates"]["sensitivity_divisions"]
+    table = made_up_rates_file(tmp_path / "rates.csv", settings)
+    with pytest.raises(ValueError, match="growth division 'elsewhere' is neither"):
+        strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out", table=table,
+                                division="elsewhere")
+    assert not (tmp_path / "out").exists()
+    with pytest.raises(SystemExit) as stopped:
+        strategy.main(["--strategy", "reinforce", "--base-settings", str(base), "--runs-root", str(tmp_path / "runs"),
+                       "--out", str(tmp_path / "out"), "--growth-division", "elsewhere"])
+    assert stopped.value.code == 2
+    message = capsys.readouterr().err
+    assert "growth division 'elsewhere' is neither" in message and "nothing is written" in message
+    assert not (tmp_path / "out").exists() and not (tmp_path / "runs").exists()
+
+
+def test_without_the_option_the_files_hold_the_bytes_written_before(base, tmp_path):
+    settings = config.load_setup()
+    block = settings["growth_rates"]
+    table = made_up_rates_file(tmp_path / "rates.csv", settings)
+    plain = strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "plain", table=table)
+    named = strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "named", table=table,
+                                    division=block["division"])
+    before = f"""# Planning year of the run.
+growth_years: 20   # twenty years
+
+# The case of the rates.
+case: {block['case']}  # was low
+infill_share: 1.0
+
+# Rates of the census division {block['division']}, case {block['case']}, percent a year, written by \
+dxsew.runs.strategy from {table.as_posix()} (docs/growth.md).
+rates:
+  households: 1.50
+  use_per_household: -0.30
+  floorspace: 2.00
+  use_per_ft2: 0.00
+""".encode("utf-8")
+    assert (plain["settings"] / "growth.yaml").read_bytes() == before
+    assert (named["settings"] / "growth.yaml").read_bytes() == before
+    records = [json.loads(written["record"].read_text(encoding="utf-8")) for written in (plain, named)]
+    assert list(records[0]["growth_rates"]) == ["division", "case", "source", "table_file", "rates"]
+    assert records[0]["growth_rates"] == records[1]["growth_rates"] == strategy.growth_settings(settings, table)
+    assert records[0]["growth_rates"]["division"] == block["division"]
+    assert records[0]["assumptions"] == records[1]["assumptions"]
