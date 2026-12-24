@@ -971,6 +971,147 @@ strategies:
       storage_view: "feeder"
       strategy_assumption: "ASSUMPTION: under Flex at its limit every car charges under a managed plan, every building with a heat pump keeps its fuel backup, and every battery follows a daily schedule computed on the feeder's load. It is the technical upper bound of what managing these devices avoids."
 
+growth_rates:
+  # Yearly growth rates of a pass, by census division (decision K110, item
+  # 7). Method note: docs/growth.md. The coupling grows the customers of a
+  # circuit and their use by four rates, percent a year (keys rate_cases and
+  # rates of its configs/growth.yaml):
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/configs/growth.yaml
+  # The rates of that file are national. dxsew.runs.growth_rates computes the
+  # same four rates for the nation and for each census division from the
+  # Annual Energy Outlook 2026 (AEO2026) of the U.S. Energy Information
+  # Administration, and dxsew.runs.strategy writes the rates of the division
+  # below into the growth.yaml of a pass.
+  source: "https://www.eia.gov/outlooks/aeo/"
+  # Census division of the area's state. U.S. Census Bureau, Census Bureau
+  # Regions and Divisions with State FIPS Codes: Texas (48) is in Division 7,
+  # West South Central, with Arkansas, Louisiana and Oklahoma.
+  division: "west_south_central"
+  division_source: "https://www2.census.gov/geo/docs/maps-data/maps/reg_div.txt"
+  division_assumption: "ASSUMPTION: the rates of the census division stand for every circuit of the area. AEO2026 gives no value below census division, and the West South Central division also holds Arkansas, Louisiana and Oklahoma; a circuit that grows faster or slower than the division gets more or fewer new customers in proportion."
+  # Case whose rates a pass takes (the case of record) and the cases kept as
+  # sensitivities (decision K110). As in the coupling's file, low is the Low
+  # Economic Growth case of AEO2026, moderate its Counterfactual Baseline case
+  # and high its High Economic Growth case.
+  case: "moderate"
+  sensitivity_cases: ["low", "high"]
+  # Regions of the table whose rates one run can take in place of those of
+  # the division, as a sensitivity (decision K117): dxsew.runs.strategy
+  # writes them with --growth-division <region>. united_states is the
+  # nation, whose rates are those of the coupling's file. The passes of
+  # record take the division above.
+  sensitivity_divisions: ["united_states"]
+  # The table of the rates, built by dxsew.runs.growth_rates from the files
+  # named under table.
+  table_file: "inputs/aeo2026_growth_rates.csv"
+  table:
+    # A rate is (value of end_year / value of start_year) ^ (1 / (end_year -
+    # start_year)) - 1, in percent, rounded to this number of decimals: the
+    # formula, the years and the rounding of the coupling's file.
+    start_year: 2025
+    end_year: 2050
+    decimals: 2
+    # Significant digits of the values and of the rate before rounding, as the
+    # table file holds them.
+    written_digits: 10
+    # Per case: its name in AEO2026, its code in the series ids of the bulk
+    # file, and the keys of config/sources.yaml of its national Table 4
+    # (Residential Sector Key Indicators and Consumption) and Table 5
+    # (Commercial Sector Key Indicators and Consumption).
+    cases:
+      low:
+        label: "Low Economic Growth"
+        series_code: "LM2026"
+        tables: {residential: "aeo2026_table4_low", commercial: "aeo2026_table5_low"}
+      moderate:
+        label: "Counterfactual Baseline"
+        series_code: "CB2026"
+        tables: {residential: "aeo2026_table4_moderate", commercial: "aeo2026_table5_moderate"}
+      high:
+        label: "High Economic Growth"
+        series_code: "HM2026"
+        tables: {residential: "aeo2026_table4_high", commercial: "aeo2026_table5_high"}
+    # National rows of Tables 4 and 5, each by the code its row carries in
+    # column A of the workbook. In Table 4 the rows are Households
+    # (Single-Family, Multifamily, Mobile Homes) and, under Electricity, Gross
+    # End-use Electricity Consumption; in Table 5 Total Floorspace (Total)
+    # and, under Electricity, Gross End-use Electricity Consumption and Data
+    # Center Servers. Electricity for electric vehicle charging is a row of
+    # its own in both tables and is outside the gross end-use rows.
+    national_rows:
+      households_single_family: {table: "residential", code: "RKI000:ba_Single-Family"}
+      households_multifamily: {table: "residential", code: "RKI000:ba_Multifamily"}
+      households_mobile_homes: {table: "residential", code: "RKI000:ba_MobileHomes"}
+      residential_gross_end_use_electricity: {table: "residential", code: "RKI000:fa_DeliveredEner"}
+      commercial_floorspace: {table: "commercial", code: "CKI000:da_Total"}
+      commercial_gross_end_use_electricity: {table: "commercial", code: "CKI000:ha_ElecSubtotal"}
+      data_center_servers: {table: "commercial", code: "CKI000:ga_DataCtrServ"}
+    # Series AEO2026 publishes by census division, read from its bulk file
+    # (key of config/sources.yaml and the member of the archive). The side
+    # cases have no workbook by division, so the bulk file is the one source
+    # that holds the three cases. Population and the two rows of purchased
+    # electricity (which leave out electric vehicle charging) are rows of
+    # Table 2, Energy Consumption by Sector and Source; nonfarm employment is
+    # a row of Table 23, Industrial Sector Macroeconomic Indicators. {case} is
+    # the series_code of the case and {region} the code of the region below.
+    series_key: "aeo2026_series"
+    series_member: "AEO2026.txt"
+    series:
+      population: "AEO.2026.{case}.DMG_POP_NA_NA_NA_NA_{region}_MILL.A"
+      residential_purchased_electricity: "AEO.2026.{case}.CNSM_ENU_RESD_NA_ELC_NA_{region}_QBTU.A"
+      nonfarm_employment: "AEO.2026.{case}.ECI_NFE_NA_NA_NA_NA_{region}_MILL.A"
+      commercial_purchased_electricity: "AEO.2026.{case}.CNSM_ENU_COMM_NA_ELC_NA_{region}_QBTU.A"
+    # The nation and the nine census divisions, each with its code in the
+    # series ids.
+    nation: "united_states"
+    regions:
+      united_states: "NA"
+      new_england: "NEENGL"
+      middle_atlantic: "MDATL"
+      east_north_central: "ENC"
+      west_north_central: "WNC"
+      south_atlantic: "SOATL"
+      east_south_central: "ESC"
+      west_south_central: "WSC"
+      mountain: "MTN"
+      pacific: "PCF"
+    # The four quantities, named as the keys of rates in the coupling's file.
+    # For the nation a quantity is the sum of the rows of add less the rows of
+    # subtract, divided by the quantity of per where one is named: the
+    # derived values of the coupling's file. AEO2026 publishes none of these
+    # rows by census division, so for a division the sum is multiplied by the
+    # division's share of the nation in the series of share, year by year
+    # (the four sentences below).
+    quantities:
+      households:
+        add: ["households_single_family", "households_multifamily", "households_mobile_homes"]
+        subtract: []
+        per: null
+        share: "population"
+        unit: "million households"
+      use_per_household:
+        add: ["residential_gross_end_use_electricity"]
+        subtract: []
+        per: "households"
+        share: "residential_purchased_electricity"
+        unit: "quadrillion Btu per million households"
+      floorspace:
+        add: ["commercial_floorspace"]
+        subtract: []
+        per: null
+        share: "nonfarm_employment"
+        unit: "billion square feet"
+      use_per_ft2:
+        add: ["commercial_gross_end_use_electricity"]
+        subtract: ["data_center_servers"]
+        per: "floorspace"
+        share: "commercial_purchased_electricity"
+        unit: "quadrillion Btu per billion square feet"
+    households_assumption: "ASSUMPTION: the households of a census division are the nation's households times the division's share of the nation's population in the same year and case. AEO2026 publishes households for the nation only and population by division. The persons per household of every division then change at the nation's pace; a division whose households get smaller faster than the nation's gains more households than this rule gives."
+    use_per_household_assumption: "ASSUMPTION: the residential gross end-use electricity of a census division is the nation's times the division's share of the nation's purchased electricity for residential use in the same year and case, and its use per household divides it by the division's households. AEO2026 publishes gross end-use electricity for the nation only. Purchased electricity leaves out on-site generation for own use, so a division that adds rooftop solar faster than the nation has a higher use per household than this rule gives."
+    floorspace_assumption: "ASSUMPTION: the commercial floorspace of a census division is the nation's total commercial floorspace times the division's share of the nation's nonfarm employment in the same year and case. AEO2026 publishes floorspace for the nation only; nonfarm employment and population are the series it publishes by division, and employment is taken because commercial buildings house jobs. The floorspace per job of every division then changes at the nation's pace; with population in place of employment, a division that gains jobs faster than people gets less floorspace."
+    use_per_ft2_assumption: "ASSUMPTION: the commercial gross end-use electricity without data center servers of a census division is the nation's (gross end-use electricity less data center servers) times the division's share of the nation's purchased electricity for commercial use in the same year and case, and its use per square foot divides it by the division's floorspace. AEO2026 publishes gross end-use electricity and data center servers for the nation only, and the purchased electricity of a division holds that of its own data centers. A division that gains data centers faster than the nation therefore gets a higher use per square foot than its other buildings have, and a division that gains them more slowly a lower one."
+
 passes:
   # Tables of a pass (dxsew.runs.collect; decision K91). Method note:
   # docs/passes.md. The files below are those the coupling writes in a

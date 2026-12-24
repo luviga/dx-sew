@@ -314,6 +314,28 @@ The strategies compared in cost (decisions K89 and K91), command `dxsew.runs.str
 | `cases.<name>.storage_view` | `der_sizing.storage_view` of `pipeline_config.yaml`: the curve a battery's schedule is computed on |
 | `cases.<name>.strategy_assumption` | The sentence of the strategy |
 
+### `growth_rates`
+
+The yearly growth rates of a pass by census division (decision K110), commands `dxsew.runs.growth_rates` and `dxsew.runs.strategy`, method note [growth.md](growth.md).
+
+| Key | Meaning |
+|---|---|
+| `source` | Page of the Annual Energy Outlook 2026, the source of every rate |
+| `division`, `division_source` | Census division of the area's state, as a key of `table.regions`, and the list of the divisions and their states. Sentence `division_assumption`: the division's rates stand for every circuit of the area |
+| `case` | Case whose rates a pass takes (the case of record), a key of `table.cases` |
+| `sensitivity_cases` | Cases kept beside it as sensitivities |
+| `sensitivity_divisions` | Regions of `table.regions` whose rates `dxsew.runs.strategy` writes for one run, with `--growth-division <region>`, in place of those of `division`, as a sensitivity (decision K117) |
+| `table_file` | Path of the table of rates from the project root |
+| `table.start_year`, `table.end_year`, `table.decimals` | The two years of a rate and the decimals it is rounded to, those of the coupling's `configs/growth.yaml` |
+| `table.written_digits` | Significant digits of the numbers in the table file |
+| `table.cases` | Per case: `label` (its name in the outlook), `series_code` (its code in the series ids of the bulk file) and `tables` (the keys of `config/sources.yaml` of its national workbooks, `residential` for Table 4 and `commercial` for Table 5) |
+| `table.national_rows` | Per national row: its table (`residential` or `commercial`) and the code of its first column in the workbook |
+| `table.series_key`, `table.series_member` | Key of the bulk file in `config/sources.yaml` and the member of the archive that holds the series |
+| `table.series` | Per series published by census division: its series id, with `{case}` for the code of the case and `{region}` for the code of the region |
+| `table.nation`, `table.regions` | The key of the nation, and the code of the nation and of each census division in the series ids |
+| `table.quantities` | Per rate, named as the keys of `rates` in the coupling's file: `add` and `subtract` (national rows summed), `per` (the quantity it is divided by, or none), `share` (the series whose share gives a division its part of the national rows) and `unit` |
+| `table.households_assumption`, `table.use_per_household_assumption`, `table.floorspace_assumption`, `table.use_per_ft2_assumption` | The sentence of each rate of a census division |
+
 ### `passes`
 
 The tables of a pass, command `dxsew.runs.collect`, method note [passes.md](passes.md).
