@@ -303,7 +303,7 @@ def test_the_setup_block_and_the_tracked_table_agree():
     table = pd.read_csv(growth_rates.table_path(settings), dtype={"rate_percent_rounded": str})
     growth_rates.check(table)
     # The national rates are those of rate_cases in the coupling's configs/growth.yaml at the pin:
-    # https://github.com/DeltaE/dss-eulp-coupling/blob/f7f117154d4580d506e5f227ad70c64dab723ffc/configs/growth.yaml
+    # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/configs/growth.yaml
     coupling = {"households": {"low": "0.67", "moderate": "0.79", "high": "0.82"},
                 "use_per_household": {"low": "-0.30", "moderate": "-0.28", "high": "-0.25"},
                 "floorspace": {"low": "0.84", "moderate": "1.02", "high": "1.20"},
