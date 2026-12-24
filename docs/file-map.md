@@ -85,7 +85,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `dxsew/runs/trial.py` | Settings folders and cases of the trial, one set per pass; dry runs | `<out>/coupling_settings_trial_<pass>_<stamp>/`, `<out>/cases_trial_<pass>_<stamp>/`, `<out>/trial_cases_<stamp>.csv` |
 | `dxsew/runs/batch.py` | Batches of coupling calls under schedule C | `<out>/batch_<name>_<stamp>.csv`, `batch_<name>_<stamp>_machine.csv`, per-call logs |
 | `dxsew/runs/results.py` | Feeder results of the trial's power flows | `<out>/trial_feeders_<stamp>.csv` |
-| `dxsew/runs/strategy.py` | Settings folder and mixes file of one strategy; the growth file of a pass with the rates of the area's census division | `<folder given>/settings_<strategy>/`, `mixes_<strategy>.yaml`, `strategy_<strategy>.json` |
+| `dxsew/runs/strategy.py` | Settings folder and mixes file of one strategy; the growth file of a pass with the rates of the area's census division; the coupling settings of a pass and its building list, copied into the folder as `buildings.csv` | `<folder given>/settings_<strategy>/`, `mixes_<strategy>.yaml`, `strategy_<strategy>.json` |
 | `dxsew/runs/growth_rates.py` | The table of growth rates from the workbooks and the bulk file of the Annual Energy Outlook; the rates of one region and case | `inputs/aeo2026_growth_rates.csv` |
 | `dxsew/runs/collect.py` | Tables of a pass: circuits, head curves, built quantities, built items, customers, summary | `<out>/pass_<table>_<pass>_<stamp>.csv` |
 | `dxsew/assembly/substation_check.py` | Peak of every substation and the transformer units it needs, per pass and mix | `<out>/substation_check_<pass>_<stamp>.csv`, `substation_ratios_<stamp>.csv`, the two gate tables |
