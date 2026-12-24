@@ -134,9 +134,18 @@ def test_transformer_row_takes_the_same_kva_or_the_next_larger(price_table):
 
 # ---------------------------------------------------------------- the price of an item
 
-def test_the_dollar_factor_is_the_ratio_of_the_two_index_values(rule):
-    assert items.dollar_factor(rule) == pytest.approx(321.943 / 292.655)
-    assert round(items.dollar_factor(rule), 4) == 1.1001
+def test_the_escalation_factor_is_the_ratio_of_the_two_index_values_of_the_series_of_the_kind(rule):
+    assert rule["escalation"] == "item_ppi" and rule["dollar_year"]["price_year"] == 2022
+    assert items.escalation_factor(rule, "transformer") == pytest.approx(352.944 / 312.641)
+    assert items.escalation_factor(rule, "line") == pytest.approx(399.406 / 355.619)
+    assert items.escalation_factor(rule, "feeder") == items.escalation_factor(rule, "line")
+    assert items.escalation_factor(rule, "regulator_bank") == items.escalation_factor(rule, "transformer")
+    consumer = tables.with_settings(rule, escalation="cpi_u")
+    for kind in ("line", "feeder", "transformer", "regulator_bank"):
+        assert items.escalation_factor(consumer, kind) == pytest.approx(321.943 / 292.655)
+    assert round(items.escalation_factor(consumer, "line"), 4) == 1.1001
+    assert items.escalation_factor(rule, "transformer", 2025) == 1.0
+    assert items.escalation_factor(rule, "transformer", 2018) == pytest.approx(352.944 / 191.6)
 
 
 def _line(**values):
@@ -148,65 +157,63 @@ def _line(**values):
 
 
 def test_a_rebuilt_line_takes_the_rebuilt_price_per_metre(price_table, rule):
-    factor = items.dollar_factor(rule)
+    factor = items.escalation_factor(rule, "line")
     row = prices.line_row(price_table, rule["prices"]["line_kinds"]["rebuilt"], "lv", 2, "overhead", 205.0, 0.12)
-    found = items.price_item(_line(), price_table, rule, factor)
+    found = items.price_item(_line(), price_table, rule)
     assert found["priced"] and found["rebuilt_m"] == 100.0 and found["new_m"] == 0.0
     assert found["base_cost"] == pytest.approx(100.0 * row["price"] * factor)
     assert found["price_rows"] == f"lines:{int(row['row'])}" and found["price_unit"] == "USD/m"
 
 
 def test_second_circuits_are_new_lines_and_a_rebuilt_line_with_one_more_circuit_pays_both(price_table, rule):
-    factor = items.dollar_factor(rule)
+    factor = items.escalation_factor(rule, "line")
     kinds = rule["prices"]["line_kinds"]
     new = prices.line_row(price_table, kinds["new"], "lv", 2, "overhead", 205.0, 0.12)
     rebuilt = prices.line_row(price_table, kinds["rebuilt"], "lv", 2, "overhead", 205.0, 0.12)
-    second = items.price_item(_line(was="CODE_B", count=3), price_table, rule, factor)
+    second = items.price_item(_line(was="CODE_B", count=3), price_table, rule)
     assert second["rebuilt_m"] == 0.0 and second["new_m"] == 200.0
     assert second["base_cost"] == pytest.approx(200.0 * new["price"] * factor)
-    both = items.price_item(_line(count=2), price_table, rule, factor)
+    both = items.price_item(_line(count=2), price_table, rule)
     assert both["rebuilt_m"] == 100.0 and both["new_m"] == 100.0
     assert both["base_cost"] == pytest.approx(100.0 * (new["price"] + rebuilt["price"]) * factor)
     assert both["price_rows"].count(";") == 1
 
 
 def test_a_new_feeder_is_a_new_three_phase_medium_voltage_line(price_table, rule):
-    factor = items.dollar_factor(rule)
+    factor = items.escalation_factor(rule, "feeder")
     row = prices.line_row(price_table, rule["prices"]["line_kinds"]["new"], "mv", 3, "overhead", 525.0, 12.47)
     found = items.price_item(_line(step="new_feeder", was="l(open)", now="CODE_C", count_before=0, count=1,
                                    length_m=1000.0, level="lv", phases=1, ampacity=525.0, voltage_kv=12.47),
-                             price_table, rule, factor)
+                             price_table, rule)
     assert found["priced"] and found["new_m"] == 1000.0
     assert found["base_cost"] == pytest.approx(1000.0 * row["price"] * factor)
 
 
 def test_a_replaced_and_a_parallel_transformer(price_table, rule):
-    factor = items.dollar_factor(rule)
+    factor = items.escalation_factor(rule, "transformer")
     base = {"step": "service_transformer", "element": "tr(a)", "length_m": "", "phases": 1, "primary_kv": 7.2,
             "secondary_kv": 0.12}
     replaced = items.price_item({**base, "was": 25.0, "now": 50.0, "count_before": 1, "count": 1, "kva": 50.0},
-                                price_table, rule, factor)
+                                price_table, rule)
     assert replaced["units"] == 1.0 and replaced["base_cost"] == pytest.approx(7000 * factor)
     parallel = items.price_item({**base, "was": 50.0, "now": 50.0, "count_before": 1, "count": 3, "kva": 50.0},
-                                price_table, rule, factor)
+                                price_table, rule)
     assert parallel["units"] == 2.0 and parallel["base_cost"] == pytest.approx(2 * 7000 * factor)
     assert parallel["price_unit"] == "USD/unit"
 
 
 def test_a_regulator_a_moved_lateral_and_an_item_without_a_row(price_table, rule):
-    factor = items.dollar_factor(rule)
     regulator = items.price_item({"step": "regulator_rating", "element": "reg", "was": 100.0, "now": 200.0,
-                                  "count_before": 1, "count": 1, "kva": 200.0}, price_table, rule, factor)
-    assert regulator["priced"] and regulator["base_cost"] == 452300.0
-    moved = items.price_item({"step": "rebalance_phases", "element": "bus", "was": 1, "now": 2}, price_table, rule,
-                             factor)
+                                  "count_before": 1, "count": 1, "kva": 200.0}, price_table, rule)
+    assert regulator["priced"] and regulator["base_cost"] == 452300.0 and regulator["escalation_factor"] == 1.0
+    moved = items.price_item({"step": "rebalance_phases", "element": "bus", "was": 1, "now": 2}, price_table, rule)
     assert moved["priced"] and moved["base_cost"] == 0.0
-    missing = items.price_item(_line(phases=1), price_table, rule, factor)
+    missing = items.price_item(_line(phases=1), price_table, rule)
     assert not missing["priced"] and missing["base_cost"] is None and "no rebuilt line row" in missing["price_note"]
-    unknown = items.price_item({"step": "regulator", "element": "l(a)", "was": "", "now": ""}, price_table, rule,
-                               factor)
+    unknown = items.price_item({"step": "a_step_of_no_kind", "element": "l(a)", "was": "", "now": ""}, price_table,
+                               rule)
     assert not unknown["priced"] and "no price rule" in unknown["price_note"]
-    blank = items.price_item(_line(level="", phases="", construction="", ampacity=""), price_table, rule, factor)
+    blank = items.price_item(_line(level="", phases="", construction="", ampacity=""), price_table, rule)
     assert not blank["priced"] and "catalog" in blank["price_note"]
 
 
@@ -351,9 +358,15 @@ def test_the_area_table_holds_every_combination_and_the_envelope_scales_the_wire
     assert pick.loc[1.0, "pv_total"] == pytest.approx(
         pick.loc[1.0, "pv_wires"] + pick.loc[1.0, "pv_substation_units"] + pick.loc[1.0, "pv_cars_programme"])
     assert pick.loc[1.0, "pv_homes_programme"] == 0.0 and pick.loc[1.0, "total_leaves_out"] == ""
-    limit = area[(area["strategy"] == "flex_limit") & (area["scope"] == "all")].iloc[0]
-    assert pd.isna(limit["pv_homes_programme"]) and limit["total_leaves_out"] == "homes"
-    assert limit["managed_homes"] == 10.0 * 5 + 4.0 * 5
+    limit = area[(area["strategy"] == "flex_limit") & (area["scope"] == "all") & (area["timing"] == "even")
+                 & (area["discount_rate"] == 0.07) & (area["envelope"] == 1.0)].iloc[0]
+    homes = 10.0 * 5 + 4.0 * 5
+    assert limit["managed_homes"] == homes and limit["homes_programme_option"] == "austin"
+    assert limit["pv_homes_programme"] == pytest.approx(
+        present_value.programme(30, homes, 0.07, 20) + present_value.programme_once(75, homes, 0.07, 20))
+    assert limit["total_leaves_out"] == "" and limit["homes_programme_note"] == ""
+    assert limit["pv_total"] == pytest.approx(limit["pv_wires"] + limit["pv_substation_units"]
+                                              + limit["pv_cars_programme"] + limit["pv_homes_programme"])
     reinforce = area[area["strategy"] == "reinforce"]
     assert (reinforce["pv_cars_programme"] == 0.0).all() and (reinforce["managed_cars"] == 0.0).all()
 
@@ -372,7 +385,8 @@ def test_the_break_even_payment_of_each_flex_strategy(rule, settings):
     devices = (10.0 * 3 + 4.0 * 1) + (10.0 * 5 + 4.0 * 5)
     assert row["managed_devices"] == devices
     assert row["break_even_payment"] == pytest.approx(avoided_wires / (devices * present_value.ramp_factor(0.07, 20)))
-    assert row["programme_cost_per_cars_year"] == 440.92 and pd.isna(row["programme_cost_per_homes_year"])
+    assert row["programme_cost_per_cars_year"] == 440.92
+    assert row["programme_cost_per_homes_year"] == 30.0 and row["programme_cost_per_homes_once"] == 75.0
     expected = table[(table["strategy"] == "flex_expected") & (table["scope"] == "all") & (table["envelope"] == 1.0)
                      & (table["discount_rate"] == 0.07)].iloc[0]
     assert expected["managed_homes"] == 0.0 and expected["programme_cost_per_cars_year"] == 111.95

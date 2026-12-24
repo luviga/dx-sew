@@ -27,7 +27,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `config/units.yaml` | Unit conversions and calendar facts | `dxsew.config.load_units` and the modules that convert |
 | `config/runtime.yaml` | Retries, timeouts, chunk sizes, worker counts, print widths, key names | `dxsew.config.load_runtime` |
 | `config/scan.yaml` | Terms the scan test bans from strings in code | `tests/regression/test_no_data_in_code.py` |
-| `config/sources.yaml` | Every URL the code downloads, with where it was found | `dxsew.sources`, `dxsew.costs.prices` |
+| `config/sources.yaml` | Every URL the code downloads, with where it was found | `dxsew.sources`, `dxsew.costs.prices`, `dxsew.costs.list_prices` |
 | `config/coupling_pin.yaml` | Repository and commit of DeltaE/dss-eulp-coupling | `dxsew.runs.coupling` |
 | `config/weather_pin.yaml` | Repository and commit of luviga/eulp-weather-events | `dxsew.runs.weather` |
 | `config/local.yaml.example` | Template of `config/local.yaml` | people |
@@ -38,7 +38,9 @@ Every tracked file of the repository and every kind of generated file, with what
 |---|---|---|---|
 | `inputs/smartds_zone_codes.csv` | Two-digit code of each zone ending of the SMART-DS load shape names | `dxsew.sources.smartds_names` (main) | `dxsew.runs.stage`, `dxsew.runs.cases`, `dxsew.frame.trust` |
 | `inputs/state_fips.csv` | State FIPS code by postal code (U.S. Census Bureau) | by hand from the source named in the setup | `dxsew.frame.veto` (report) |
-| `inputs/disco_prices.csv` | Rows of the NREL DISCO generic cost table that a built item can take, each with its price, unit, permalink, sheet and row | `dxsew.costs.prices` (main) | `dxsew.costs.items`, `dxsew.costs.tables` |
+| `inputs/disco_prices.csv` | Rows of the NREL DISCO generic cost table that a built item can take, each with its price, unit, permalink, sheet and row | `dxsew.costs.prices` (main) | `dxsew.costs.items`, `dxsew.costs.tables`, `dxsew.costs.repair` |
+| `inputs/nlr_transformer_prices.csv` | Rows of the transformer table of NLR's Distribution Asset and Cost Database (https://doi.org/10.7799/17402408, Creative Commons Attribution 4.0), each with its phases, kVA, primary voltage, mounting, list price and source | `dxsew.costs.list_prices` (main) | `dxsew.costs.items`, `dxsew.costs.tables`, `dxsew.costs.repair` |
+| `inputs/nlr_transformer_prices_NOTICE.txt` | NLR's data notice (https://data.nlr.gov/node/339/license), word for word under the title, authors, DOI and pages of the database, which goes with every copy of `inputs/nlr_transformer_prices.csv` | by hand from the page named in it | people |
 
 ### dxsew/
 
@@ -85,10 +87,12 @@ Every tracked file of the repository and every kind of generated file, with what
 | `dxsew/runs/strategy.py` | Settings folder and mixes file of one strategy | `<folder given>/settings_<strategy>/`, `mixes_<strategy>.yaml`, `strategy_<strategy>.json` |
 | `dxsew/runs/collect.py` | Tables of a pass: circuits, head curves, built quantities, built items, customers, summary | `<out>/pass_<table>_<pass>_<stamp>.csv` |
 | `dxsew/assembly/substation_check.py` | Peak of every substation and the transformer units it needs, per pass and mix | `<out>/substation_check_<pass>_<stamp>.csv`, `substation_ratios_<stamp>.csv`, the two gate tables |
-| `dxsew/costs/prices.py` | The price file from the DISCO workbook; the row of a line and of a transformer | `inputs/disco_prices.csv` |
-| `dxsew/costs/items.py` | Price of every built item: metres or units, price row, base cost, cost at each envelope end | the CSV given |
-| `dxsew/costs/present_value.py` | Present values of wires and programmes, break-even payment | |
-| `dxsew/costs/tables.py` | Cost tables of the passes: items, representatives, substations, area, break-even, checks, sentences | `<out>/costs_<table>_<stamp>.csv`, `breakeven_<stamp>.csv` |
+| `dxsew/costs/prices.py` | The price file from the DISCO workbook; the row of a line and of a transformer; the voltage class and the median list price of a transformer | `inputs/disco_prices.csv` |
+| `dxsew/costs/list_prices.py` | The list price file from the transformer table of the NLR database | `inputs/nlr_transformer_prices.csv` |
+| `dxsew/costs/items.py` | Price of every built item: metres or units, price row, escalation factor, base cost, cost at each envelope end | the CSV given |
+| `dxsew/costs/present_value.py` | Present values of wires and programmes, of a payment made once, break-even payment | |
+| `dxsew/costs/tables.py` | Cost tables of the passes: items, representatives, substations, area, break-even, checks, the costs under every combination of the settings, sentences | `<out>/costs_<table>_<stamp>.csv`, `breakeven_<stamp>.csv` |
+| `dxsew/costs/repair.py` | The one-time repair of a circuit before any adoption: the items of the baseline review of each season, priced and summed as their own line | `<out>/costs_repair_items_<stamp>.csv`, `costs_repair_<stamp>.csv` |
 | `dxsew/frame/__init__.py`, `dxsew/curves/__init__.py`, `dxsew/fit/__init__.py`, `dxsew/runs/__init__.py`, `dxsew/assembly/__init__.py`, `dxsew/costs/__init__.py` | Package markers | |
 
 ### docs/
@@ -112,7 +116,7 @@ Every tracked file of the repository and every kind of generated file, with what
 | `docs/strategies.md` | Adoption levels, strategies and the settings of a pass (decisions K89 and K91) |
 | `docs/passes.md` | The tables of a pass and the checks across passes (decision K91) |
 | `docs/substation_check.md` | The substation check: summed curves, peak, transformer units (decision K90) |
-| `docs/costs.md` | The price file, the price of an item, present values, the cost tables and the known limitations (decisions K87 to K92) |
+| `docs/costs.md` | The price files, the three settings, the price of an item, present values, the dollar year of the DISCO table, the repair, the cost tables and the known limitations (decisions K87 to K92 and K113 to K116) |
 | `docs/assembly.md` | Substation ratings, baseline assembly, loading, apartment bands, check set |
 | `docs/fit_target.md` | Fit target |
 | `docs/fit.md` | Fit of the weights and sector factors |
@@ -121,7 +125,7 @@ Every tracked file of the repository and every kind of generated file, with what
 
 ### tests/regression/
 
-One test file per module or step, run with `uv run pytest`: `test_ba.py`, `test_config.py`, `test_coupling.py`, `test_curves.py`, `test_dss.py`, `test_features.py`, `test_fit.py`, `test_fit_target.py`, `test_frame_veto.py`, `test_geo.py`, `test_groups.py`, `test_import.py`, `test_names.py`, `test_representatives.py`, `test_representatives_scout.py`, `test_runs.py`, `test_sample.py`, `test_sample_order.py`, `test_error_curve.py`, `test_real_load.py`, `test_settings.py`, `test_trust.py`, `test_veto.py`, `test_batch.py`, `test_trial.py`, `test_strategy.py`, `test_collect.py`, `test_substation_check.py`, `test_costs.py`, `test_buildings.py`, and `test_no_data_in_code.py`, the scan that fails if any `.py` file of `dxsew/` holds data.
+One test file per module or step, run with `uv run pytest`: `test_ba.py`, `test_config.py`, `test_coupling.py`, `test_curves.py`, `test_dss.py`, `test_features.py`, `test_fit.py`, `test_fit_target.py`, `test_frame_veto.py`, `test_geo.py`, `test_groups.py`, `test_import.py`, `test_names.py`, `test_representatives.py`, `test_representatives_scout.py`, `test_runs.py`, `test_sample.py`, `test_sample_order.py`, `test_error_curve.py`, `test_real_load.py`, `test_settings.py`, `test_trust.py`, `test_veto.py`, `test_batch.py`, `test_trial.py`, `test_strategy.py`, `test_collect.py`, `test_substation_check.py`, `test_costs.py`, `test_cost_settings.py`, `test_buildings.py`, and `test_no_data_in_code.py`, the scan that fails if any `.py` file of `dxsew/` holds data.
 
 `tests/regression/test_weather.py` covers the weather adapter (`dxsew/runs/weather.py`, `dxsew/runs/weather_job.py`). It runs with the other test files and needs no weather package.
 
@@ -167,7 +171,8 @@ Every name carries the UTC stamp of its run (`<stamp>`, `YYYYMMDDTHHMMSSZ`) exce
 | `<folder given>/settings_<strategy>/`, `mixes_<strategy>.yaml`, `strategy_<strategy>.json` | `runs.strategy` | `runs.batch`, the coupling, people |
 | `<out>/pass_circuits_<pass>_<stamp>.csv`, `pass_curves_`, `pass_quantities_`, `pass_items_`, `pass_customers_`, `pass_summary_` | `runs.collect` | `assembly.substation_check` (curves), `costs.items`, `costs.tables`, people |
 | `<out>/substation_check_<pass>_<stamp>.csv`, `substation_check_gates_<pass>_<stamp>.csv`, `substation_ratios_<stamp>.csv`, `substation_ratio_gate_<stamp>.csv` | `assembly.substation_check` | `costs.tables`, people |
-| `<out>/costs_items_<stamp>.csv`, `costs_representatives_`, `costs_substations_`, `costs_area_`, `breakeven_`, `costs_checks_`, `costs_assumptions_` | `costs.tables` | people |
+| `<out>/costs_items_<stamp>.csv`, `costs_representatives_`, `costs_substations_`, `costs_area_`, `breakeven_`, `costs_checks_`, `costs_settings_`, `costs_assumptions_` | `costs.tables` | people |
+| `<out>/costs_repair_items_<stamp>.csv`, `costs_repair_<stamp>.csv` | `costs.repair`, `costs.tables` with `--repair` | people |
 | `<out>/substation_transformers_<stamp>.csv`, `substation_ratings_`, `substation_rating_counts_` | `assembly.substations ratings` | `assembly.substations assemble`, people |
 | `<data_root>/census/<tract boundary zip>` | `assembly.substations assemble` | `assembly.substations assemble` |
 | `<out>/substations_<stamp>.csv`, `overload_counts_`, `loading_bands_`, `loading_band_summary_`, `check_set_` | `assembly.substations assemble` | people |

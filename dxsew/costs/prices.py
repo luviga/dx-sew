@@ -23,6 +23,12 @@ computed: a price is the cell as the workbook holds it.
 
 ``line_row`` and ``transformer_row`` choose the row of an item by the rules of
 docs/costs.md; their sentences are in the setup block ``costs``.
+
+A second source prices service transformers when ``costs.transformer_price_source``
+names it (decision K113): the list prices of ``costs.nlr_list``, a file that
+``dxsew.costs.list_prices`` writes. ``read_list_prices`` reads it, ``primary_class``
+gives the voltage class of an item and ``list_price`` the median of the rows
+of an item's phases, kVA and class.
 """
 
 from __future__ import annotations
@@ -46,6 +52,10 @@ COLUMNS = ("category", "kind", "phases", "voltage_kv", "secondary_kv", "ampacity
            "price", "unit", "source", "sheet", "row")
 REQUIRED = ("price", "unit", "source", "sheet", "row")
 LOW, MEDIUM = "lv", "mv"
+FILE_SOURCE, LIST_SOURCE = "disco", "nlr_list"
+SOURCES = (FILE_SOURCE, LIST_SOURCE)
+LIST_COLUMNS = ("id", "phases", "kva", "primary_v", "mounting", "price", "price_type", "source", "table")
+LIST_REQUIRED = ("phases", "kva", "price", "source", "table")
 
 
 def fetch(url: str) -> bytes:
@@ -160,6 +170,71 @@ def transformer_row(prices: pd.DataFrame, phases: int, kva: float, primary_kv: f
 
 def price_path(settings: dict) -> Path:
     return config.input_path(settings["costs"]["price_file"])
+
+
+def list_price_path(settings: dict) -> Path:
+    return config.input_path(settings["costs"][LIST_SOURCE]["file"])
+
+
+def check_list(table: pd.DataFrame) -> None:
+    """Stop unless the list price file has its columns and every row a phase count, a kVA, a price and its source."""
+    absent = [column for column in LIST_COLUMNS if column not in table]
+    if absent or not len(table):
+        raise ValueError(f"list price file: empty, or without the columns {', '.join(absent)}")
+    missing = [column for column in LIST_REQUIRED if table[column].isna().any()]
+    if missing:
+        raise ValueError(f"list price file: rows without {', '.join(missing)}")
+    if not (pd.to_numeric(table["price"], errors="coerce") > 0).all():
+        raise ValueError("list price file: a price is not a positive number")
+
+
+def read_list_prices(path: Path) -> pd.DataFrame:
+    """The list price file, checked."""
+    table = pd.read_csv(path)
+    check_list(table)
+    return table
+
+
+def primary_class(phases: int, primary_kv: float | None, rule: dict, units: dict) -> str | None:
+    """The primary voltage class of a transformer item (``costs.nlr_list.primary_classes``), or None.
+
+    The item's primary voltage is taken line to line: the winding voltage of a unit of more than
+    one phase, and the winding voltage of a single-phase unit times the square root of
+    ``wye_voltage_ratio_squared`` of ``config/units.yaml``. The class is the first whose lowest and
+    highest value hold it.
+    """
+    if primary_kv is None or pd.isna(primary_kv):
+        return None
+    voltage = primary_kv * units["wye_voltage_ratio_squared"] ** 0.5 if phases == 1 else primary_kv
+    for name, (low, high) in rule["primary_classes"].items():
+        if low <= voltage <= high:
+            return name
+    return None
+
+
+def list_price(table: pd.DataFrame, phases: int, kva: float, primary_kv: float | None, rule: dict,
+               units: dict) -> dict | None:
+    """The list price of a service transformer: the median of the rows of its phases, kVA and class.
+
+    The rows are those of the mountings of ``price_mountings`` together; ``price`` is their median
+    and ``rows`` their number. The median of each mounting of ``mountings`` alone is given under
+    its key, None when it has no row. None when the item has no class or no row.
+    """
+    name = primary_class(phases, primary_kv, rule, units)
+    if name is None:
+        return None
+    low, high = rule["primary_classes"][name]
+    voltage = table["primary_v"] / units["volts_per_kv"]
+    rows = table[(table["phases"] == phases) & (table["kva"] == kva) & (voltage >= low) & (voltage <= high)]
+    mountings = rule["mountings"]
+    together = rows[rows["mounting"].isin([mountings[key] for key in rule["price_mountings"]])]
+    if not len(together):
+        return None
+    found = {"price": float(together["price"].median()), "rows": len(together), "class": name}
+    for key, value in mountings.items():
+        alone = rows[rows["mounting"] == value]["price"]
+        found[key] = float(alone.median()) if len(alone) else None
+    return found
 
 
 def main(argv: list[str] | None = None) -> int:

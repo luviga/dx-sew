@@ -47,6 +47,18 @@ def programme(cost_per_device_year: float, devices: float, rate: float, years: i
     return cost_per_device_year * devices * factor
 
 
+def programme_once(cost_once: float, devices: float, rate: float, years: int, full_count: bool = False) -> float:
+    """Present value of a payment made once for each managed device, in the year it joins.
+
+    The count rises in a straight line, so ``devices / years`` devices join in every year: the sum
+    of cost x (devices / years) / (1 + rate) ** t. With ``full_count`` every device joins in year 1,
+    the upper value: cost x devices / (1 + rate).
+    """
+    if full_count:
+        return cost_once * devices / (1 + rate)
+    return cost_once * devices / years * level_factor(rate, years)
+
+
 def break_even(avoided: float, devices: float, rate: float, years: int) -> float | None:
     """Payment per managed device per year that spends exactly the present value avoided.
 

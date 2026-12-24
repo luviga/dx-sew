@@ -29,3 +29,8 @@ disco_cost_database:
   found_on: https://github.com/NatLabRockies/disco/blob/d95fa671918f3b19181d76ffff52e53569525462/disco/extensions/upgrade_simulation/upgrades/Generic_DISCO_cost_database_v2.xlsx
   found_via: NREL DISCO documentation, Upgrade Cost Analysis (https://natlabrockies.github.io/disco/analysis-workflows/upgrade-cost-analysis.html)
   retrieved: 2026-12-01
+nlr_distribution_asset_database:
+  url: https://data.nlr.gov/system/files/339/1791405927-dist_db_views_0.sqlite
+  found_on: https://data.nlr.gov/submissions/339
+  found_via: Distribution Asset and Cost Database, NLR Data Catalog, data resource SQLite (https://doi.org/10.7799/17402408)
+  retrieved: 2026-12-15
