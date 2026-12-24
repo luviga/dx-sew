@@ -3,12 +3,14 @@
 Run from the repository::
 
     uv run python -m dxsew.runs.strategy --strategy <name> --base-settings <folder> \\
-        --runs-root <absolute folder> --out <folder> [--growth-division <region>] [--setup <id>]
+        --runs-root <absolute folder> --out <folder> --building-list <csv> \\
+        [--growth-division <region>] [--setup <id>]
 
 A strategy is one way of running the devices of a circuit; a pass is the set of
 cases run under one strategy. The setup block ``adoption`` holds the adoption
-levels of the mixes, the same under every strategy, and the block ``strategies``
-the settings that differ between strategies (docs/strategies.md).
+levels of the mixes, the same under every strategy, the block ``strategies``
+the settings that differ between strategies, and the block ``coupling_settings``
+the settings of the coupling that every pass takes (docs/strategies.md).
 
 The command writes, and never overwrites:
 
@@ -21,26 +23,39 @@ The command writes, and never overwrites:
 - ``<out>/settings_<name>/``: a complete settings folder for ``run_case.py
   --settings`` (coupling README, "Settings from a caller"). ``topology_registry.yaml``
   and ``given_days.csv`` are byte copies of the base folder's files.
-  ``growth.yaml`` is the base folder's file with ``case`` set to the case of record
-  and the keys of ``rates`` set to the rounded rates of the area's census division
-  (setup block ``growth_rates``, docs/growth.md); every other line stays, and a base
-  file that already sets a rate stops the command. With ``--growth-division <region>``
+  ``growth.yaml`` is the base folder's file with ``case`` set to the case of record,
+  the keys of ``rates`` set to the rounded rates of the area's census division
+  (setup block ``growth_rates``, docs/growth.md) and the keys of ``baseline_review``
+  set to those of ``coupling_settings.baseline_review``; every other line stays, and
+  a base file that already sets a rate, or a key of the review to another value,
+  stops the command. With ``--growth-division <region>``
   the rates are those of that region of the table for this run only; the region is
   the division of the setup or one of ``growth_rates.sensitivity_divisions``, and any
   other region stops the command before anything is written.
   ``local.yaml`` holds the base keys with ``runs_root`` set to the folder given.
   ``pipeline_config.yaml`` holds the base keys with ``ev_control`` and
-  ``der_sizing.storage_view`` of the strategy. ``defaults.yaml`` holds ``mixes_file``,
-  the absolute path of the mixes file.
+  ``der_sizing.storage_view`` of the strategy and ``matching_basis`` and
+  ``building_assignment`` of ``coupling_settings``; a base that sets one of the two
+  to another value stops the command. ``defaults.yaml`` holds ``mixes_file``,
+  the absolute path of the mixes file. The building list given with
+  ``--building-list`` is copied into the folder under the name of
+  ``coupling_settings.building_assignment.file`` after a check of its header, the
+  columns of the coupling's list (README, "A building list given by the caller").
 - ``<out>/strategy_<name>.json``: the strategy, its sentence, the sentence of the
-  adoption levels and those of the growth rates, word for word, the region and the
-  rates written with the row of each in the table of rates, and the files written.
+  adoption levels and those of the growth rates and of the coupling settings, word
+  for word, the region and the rates written with the row of each in the table of
+  rates, the coupling settings written, the building list with its hash, rows and
+  customers, and the files written.
+
+Every check is made before the settings folder is made, so a command that stops
+writes nothing.
 """
 
 from __future__ import annotations
 
 import argparse
 import copy
+import csv
 import json
 import re
 import shutil
@@ -54,6 +69,7 @@ from dxsew import config
 from dxsew.config import load_runtime, load_sample_settings
 from dxsew.runs.growth_rates import rates_of, read_rates
 from dxsew.runs.settings import _dump, _read_yaml, local_settings
+from dxsew.sources.smartds_names import sha256_of
 
 COPIED_FILES = ("topology_registry.yaml", "given_days.csv")
 GROWTH_FILE = "growth.yaml"
@@ -65,6 +81,18 @@ LOCAL_FILE, PIPELINE_FILE, DEFAULTS_FILE = "local.yaml", "pipeline_config.yaml",
 SHARE_KEY = "heat_pump_share"
 STRATEGY_KEYS = ("heat_pump_group", "ev_controlled_share", "ev_control", "storage_view")
 ONE = Decimal(1)
+# The settings of the coupling that every pass takes (setup block coupling_settings):
+# the two keys of pipeline_config.yaml and the key of growth.yaml.
+SETTINGS_BLOCK = "coupling_settings"
+MATCHING_KEY, BUILDING_KEY, REVIEW_KEY = "matching_basis", "building_assignment", "baseline_review"
+PIPELINE_KEYS = (MATCHING_KEY, BUILDING_KEY)
+LIST_FILE_KEY = "file"
+# Columns of a building list, as building_list.py of the coupling reads them.
+LIST_COLUMNS = ("representative", "shape", "sector", "bldg_id", "count")
+COUNT_COLUMN = "count"
+LIST_ENCODING = "utf-8-sig"
+REVIEW_NOTE = ("Baseline review of every pass, written by dxsew.runs.strategy from the setup block "
+               f"{SETTINGS_BLOCK} (docs/strategies.md).")
 
 
 def _rest(share) -> float:
@@ -109,11 +137,59 @@ def mixes(settings: dict, name: str) -> dict:
     return out
 
 
-def pipeline_settings(base: dict, strategy: dict) -> dict:
-    """``pipeline_config.yaml`` of a strategy: the base keys and the two keys of the strategy."""
+def coupling_settings(settings: dict) -> dict:
+    """The three coupling settings of a pass, from the setup block ``coupling_settings``.
+
+    A setup without the block, without one of its three keys, or with a key of the building
+    assignment or of the review that is not a mapping stops with a KeyError that names what
+    is missing.
+    """
+    block = settings.get(SETTINGS_BLOCK)
+    block = block if isinstance(block, dict) else {}
+    missing = [key for key in (*PIPELINE_KEYS, REVIEW_KEY) if block.get(key) is None]
+    missing += [key for key in (BUILDING_KEY, REVIEW_KEY)
+                if key not in missing and not (isinstance(block[key], dict) and block[key])]
+    if missing:
+        raise KeyError(f"the setup lacks {SETTINGS_BLOCK}: {', '.join(missing)}; dxsew.runs.strategy writes these "
+                       "settings of the coupling into every settings folder (docs/strategies.md); "
+                       "nothing is written")
+    return {key: copy.deepcopy(block[key]) for key in (*PIPELINE_KEYS, REVIEW_KEY)}
+
+
+def set_elsewhere(held, wanted, path: str) -> list[str]:
+    """The key paths at which ``held`` sets another value than ``wanted``.
+
+    A key that is absent or empty is not set.
+    """
+    if held is None:
+        return []
+    if isinstance(wanted, dict):
+        if not isinstance(held, dict):
+            return [path]
+        return [found for key, value in wanted.items()
+                for found in set_elsewhere(held.get(key), value, f"{path}.{key}")]
+    return [] if held == wanted else [path]
+
+
+def pipeline_settings(base: dict, strategy: dict, coupling: dict | None = None) -> dict:
+    """``pipeline_config.yaml`` of a strategy: the base keys, the two keys of the strategy and those of a pass.
+
+    ``coupling`` holds the coupling settings of a pass (``coupling_settings``); its
+    ``matching_basis`` and ``building_assignment`` are written beside the keys of the strategy.
+    A base that sets one of the two to another value stops with a ValueError. Without
+    ``coupling`` only the keys of the strategy are set.
+    """
     pipeline = copy.deepcopy(base)
     pipeline["ev_control"] = strategy["ev_control"]
     pipeline.setdefault("der_sizing", {})["storage_view"] = strategy["storage_view"]
+    if coupling is None:
+        return pipeline
+    other = [path for key in PIPELINE_KEYS for path in set_elsewhere(base.get(key), coupling[key], key)]
+    if other:
+        raise ValueError(f"the base {PIPELINE_FILE} already sets {', '.join(other)} to another value than the "
+                         f"setup block {SETTINGS_BLOCK}; nothing is overwritten")
+    pipeline[MATCHING_KEY] = coupling[MATCHING_KEY]
+    pipeline[BUILDING_KEY] = {**(base.get(BUILDING_KEY) or {}), **coupling[BUILDING_KEY]}
     return pipeline
 
 
@@ -155,6 +231,39 @@ def _tail(rest: str) -> str:
     return f"{INDENT}{mark}{comment}" if mark else ""
 
 
+def _edited(text: str, scalars: dict, block_key: str, entries: dict, note: str) -> str:
+    """``text`` with the top-level keys of ``scalars`` and the entries of the mapping ``block_key`` set.
+
+    Each value is written as text. A line of ``scalars`` and the entries of ``block_key`` are
+    replaced where they stand, or added at the end when the text has none; ``note`` goes in a
+    comment line above ``block_key``. Every other line stays as it is.
+    """
+    ending = "\r\n" if "\r\n" in text else "\n"
+    block = [f"{COMMENT} {note}", f"{block_key}:", *(f"{INDENT}{key}: {value}" for key, value in entries.items())]
+    lines, seen, inside = [], set(), False
+    for line in text.splitlines():
+        top = TOP_KEY.match(line)
+        if top:
+            seen.add(top["key"])
+            inside = top["key"] == block_key
+            if inside:
+                head, *rest = block[1:]
+                lines += [block[0], f"{head}{_tail(top['rest'])}", *rest]
+                continue
+            if top["key"] in scalars:
+                line = f"{top['key']}: {scalars[top['key']]}{_tail(top['rest'])}"
+        elif inside:
+            entry = ENTRY_KEY.match(line)
+            if entry and entry["key"] in entries:
+                continue
+        lines.append(line)
+    added = [f"{key}: {value}" for key, value in scalars.items() if key not in seen]
+    added += block if block_key not in seen else []
+    if added:
+        lines += ["", *added]
+    return ending.join(lines) + ending
+
+
 def growth_text(text: str, case: str, rates: dict, note: str) -> str:
     """The text of a base ``growth.yaml`` with ``case`` and the keys of ``rates`` set.
 
@@ -172,29 +281,7 @@ def growth_text(text: str, case: str, rates: dict, note: str) -> str:
     if already:
         raise ValueError(f"the base {GROWTH_FILE} already sets {RATES_KEY}: {', '.join(already)}; "
                          "nothing is overwritten")
-    ending = "\r\n" if "\r\n" in text else "\n"
-    block = [f"{COMMENT} {note}", f"{RATES_KEY}:", *(f"{INDENT}{key}: {value}" for key, value in rates.items())]
-    lines, seen, inside = [], set(), False
-    for line in text.splitlines():
-        top = TOP_KEY.match(line)
-        if top:
-            seen.add(top["key"])
-            inside = top["key"] == RATES_KEY
-            if inside:
-                head, *entries = block[1:]
-                lines += [block[0], f"{head}{_tail(top['rest'])}", *entries]
-                continue
-            if top["key"] == CASE_KEY:
-                line = f"{CASE_KEY}: {case}{_tail(top['rest'])}"
-        elif inside:
-            entry = ENTRY_KEY.match(line)
-            if entry and entry["key"] in rates:
-                continue
-        lines.append(line)
-    added = ([f"{CASE_KEY}: {case}"] if CASE_KEY not in seen else []) + (block if RATES_KEY not in seen else [])
-    if added:
-        lines += ["", *added]
-    result = ending.join(lines) + ending
+    result = _edited(text, {CASE_KEY: case}, RATES_KEY, rates, note)
     new = yaml.safe_load(result)
     kept = {key: value for key, value in new.items() if key not in (CASE_KEY, RATES_KEY)}
     if (kept != {key: value for key, value in base.items() if key not in (CASE_KEY, RATES_KEY)}
@@ -204,10 +291,71 @@ def growth_text(text: str, case: str, rates: dict, note: str) -> str:
     return result
 
 
-def sentences(settings: dict, name: str) -> dict:
-    """The sentences of the adoption block, of the strategy and of the growth rates, word for word.
+def review_text(text: str, review: dict, note: str = REVIEW_NOTE) -> str:
+    """The text of a ``growth.yaml`` with the keys of ``baseline_review`` set, by the edit of ``growth_text``.
 
-    Each is keyed by its setup key.
+    ``review`` maps each key of the review to its value. The entries are replaced where they
+    stand, or the block is added at the end when the text has none; ``note`` goes in a comment
+    line above the block. Every other line stays as it is. A text that already sets one of the
+    keys to another value stops with a ValueError, and so does a result whose other keys
+    differ from the text given.
+    """
+    base = yaml.safe_load(text) or {}
+    held = base.get(REVIEW_KEY) or {} if isinstance(base, dict) else None
+    if not isinstance(held, dict):
+        raise ValueError(f"{GROWTH_FILE}: the file or its key {REVIEW_KEY} is not a mapping")
+    other = set_elsewhere(held, review, REVIEW_KEY)
+    if other:
+        raise ValueError(f"the base {GROWTH_FILE} already sets {', '.join(other)} to another value than the "
+                         f"setup block {SETTINGS_BLOCK}; nothing is overwritten")
+    result = _edited(text, {}, REVIEW_KEY, review, note)
+    new = yaml.safe_load(result)
+    if ({key: value for key, value in new.items() if key != REVIEW_KEY}
+            != {key: value for key, value in base.items() if key != REVIEW_KEY}
+            or new.get(REVIEW_KEY) != {**held, **review}):
+        raise ValueError(f"{GROWTH_FILE}: the text with {REVIEW_KEY} set does not keep the base keys")
+    return result
+
+
+def list_name(coupling: dict) -> str:
+    """The name the building list takes in the settings folder: a file name without a folder."""
+    name = coupling[BUILDING_KEY].get(LIST_FILE_KEY)
+    if not isinstance(name, str) or not name or Path(name).name != name:
+        raise ValueError(f"{SETTINGS_BLOCK}.{BUILDING_KEY}.{LIST_FILE_KEY} must be a file name without a folder, "
+                         f"not {name!r}")
+    return name
+
+
+def read_building_list(path: Path) -> dict:
+    """The hash, the data rows and the customers of a building list, after a check of its header.
+
+    The header must hold the columns of the coupling's list, in its order; the customers are
+    the sum of the column ``count``. A missing file, another header or a count that is not a
+    whole number stops with a ValueError. The coupling makes every other check of the list.
+    """
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError(f"the building list {path} is not a file; nothing is written")
+    with path.open(encoding=LIST_ENCODING, newline="") as handle:
+        rows = list(csv.reader(handle))
+    header = tuple(rows[0]) if rows else ()
+    if header != LIST_COLUMNS:
+        raise ValueError(f"the building list {path} has the header {','.join(header)!r}; expected "
+                         f"{','.join(LIST_COLUMNS)}; nothing is written")
+    column = LIST_COLUMNS.index(COUNT_COLUMN)
+    try:
+        customers = sum(int(row[column]) for row in rows[1:])
+    except (ValueError, IndexError) as error:
+        raise ValueError(f"the building list {path} holds a row without a whole number in {COUNT_COLUMN}; "
+                         "nothing is written") from error
+    return {"source": path.resolve().as_posix(), "sha256": sha256_of(path), "rows": len(rows) - 1,
+            "customers": customers}
+
+
+def sentences(settings: dict, name: str) -> dict:
+    """The sentences of the adoption block, of the strategy, of the growth rates and of the coupling settings.
+
+    Each is word for word and keyed by its setup key.
     """
     suffix = load_runtime()["names"]["note_suffix"]
     found = {f"adoption.{key}": value for key, value in settings["adoption"].items() if key.endswith(suffix)}
@@ -217,21 +365,33 @@ def sentences(settings: dict, name: str) -> dict:
     found.update({f"growth_rates.{key}": value for key, value in growth.items() if key.endswith(suffix)})
     found.update({f"growth_rates.table.{key}": value
                   for key, value in growth["table"].items() if key.endswith(suffix)})
+    found.update({f"{SETTINGS_BLOCK}.{key}": value
+                  for key, value in (settings.get(SETTINGS_BLOCK) or {}).items() if key.endswith(suffix)})
     return found
 
 
 def write_strategy(settings: dict, name: str, base: Path, runs_root: Path, out: Path,
-                   table: Path | None = None, division: str | None = None) -> dict[str, Path]:
+                   table: Path | None = None, division: str | None = None,
+                   building_list: Path | None = None) -> dict[str, Path]:
     """Write the mixes file, the settings folder and the record of one strategy; returns the paths.
 
     ``table`` is the table of growth rates; default: the table file of the setup. ``division`` is
     the region of the table whose rates this run takes in place of those of the division of the
     setup (``growth_region``); a region the setup does not list stops before anything is written.
+    ``building_list`` is the building list of the pass, copied into the settings folder under the
+    name of ``coupling_settings.building_assignment.file``; a setup without the coupling
+    settings, a call without the list, a list with another header and a base that sets one of
+    the coupling settings to another value each stop before anything is written.
     """
     base, out = Path(base), Path(out)
     record_division = settings["growth_rates"]["division"]
     region = growth_region(settings, division)
     strategy = strategy_of(settings, name)
+    coupling = coupling_settings(settings)
+    list_file = list_name(coupling)
+    if building_list is None:
+        raise ValueError(f"no building list given; the setup block {SETTINGS_BLOCK} names one "
+                         f"({BUILDING_KEY}.{LIST_FILE_KEY}: {list_file}); nothing is written")
     folder, mixes_path = out / f"settings_{name}", out / f"mixes_{name}.yaml"
     record_path = out / f"strategy_{name}.json"
     present = [path for path in (folder, mixes_path, record_path) if path.exists()]
@@ -241,6 +401,7 @@ def write_strategy(settings: dict, name: str, base: Path, runs_root: Path, out: 
                if not (base / file).is_file()]
     if missing:
         raise FileNotFoundError(f"{base} lacks {', '.join(missing)}")
+    listed = read_building_list(building_list)
     growth = growth_settings(settings, table, region)
     held = (f"Rates of the census division {region}" if region == record_division else
             f"Rates of the region {region}, a sensitivity to the census division {record_division}")
@@ -248,12 +409,14 @@ def write_strategy(settings: dict, name: str, base: Path, runs_root: Path, out: 
             f"written by dxsew.runs.strategy from {growth['table_file']} (docs/growth.md).")
     growth_file = growth_text((base / GROWTH_FILE).read_bytes().decode("utf-8"), growth["case"],
                               {key: rate["rate_percent"] for key, rate in growth["rates"].items()}, note)
+    growth_file = review_text(growth_file, coupling[REVIEW_KEY])
     local = local_settings(_read_yaml(base / LOCAL_FILE), {}, runs_root)
-    pipeline = pipeline_settings(_read_yaml(base / PIPELINE_FILE), strategy)
+    pipeline = pipeline_settings(_read_yaml(base / PIPELINE_FILE), strategy, coupling)
     folder.mkdir(parents=True)
     _dump(mixes(settings, name), mixes_path)
     for file in COPIED_FILES:
         shutil.copyfile(base / file, folder / file)
+    shutil.copyfile(building_list, folder / list_file)
     (folder / GROWTH_FILE).write_bytes(growth_file.encode("utf-8"))
     _dump(local, folder / LOCAL_FILE)
     _dump(pipeline, folder / PIPELINE_FILE)
@@ -262,6 +425,8 @@ def write_strategy(settings: dict, name: str, base: Path, runs_root: Path, out: 
     record = {"strategy": name, **{key: strategy[key] for key in STRATEGY_KEYS},
               "adoption_source": settings["adoption"]["source"], "strategies_source": settings["strategies"]["source"],
               "growth_rates": growth,
+              SETTINGS_BLOCK: coupling,
+              "building_list": {LIST_FILE_KEY: list_file, **listed},
               runtime["names"]["texts_key"]: sentences(settings, name),
               "settings_folder": folder.resolve().as_posix(), "mixes_file": mixes_path.resolve().as_posix(),
               "base_settings": base.resolve().as_posix()}
@@ -276,6 +441,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="settings folder whose files and keys the strategy keeps")
     parser.add_argument("--runs-root", type=Path, required=True, help="absolute folder of the coupling runs")
     parser.add_argument("--out", type=Path, required=True, help="folder that receives the files of the strategy")
+    parser.add_argument("--building-list", type=Path, required=True,
+                        help="building list of the pass, a CSV with the columns of the coupling's list; it is "
+                             "copied into the settings folder under the name the setup gives")
     parser.add_argument("--growth-division",
                         help="region of the table of growth rates whose rates this run takes in place of those "
                              "of growth_rates.division; one of growth_rates.sensitivity_divisions")
@@ -285,10 +453,14 @@ def main(argv: list[str] | None = None) -> int:
     settings = load_sample_settings()
     try:
         growth_region(settings, args.growth_division)
+        list_name(coupling_settings(settings))
+        read_building_list(args.building_list)
+    except KeyError as error:
+        parser.error(error.args[0])
     except ValueError as error:
         parser.error(str(error))
     written = write_strategy(settings, args.strategy, args.base_settings, args.runs_root, args.out,
-                             division=args.growth_division)
+                             division=args.growth_division, building_list=args.building_list)
     for text in sentences(settings, args.strategy).values():
         print(text)
     for path in written.values():

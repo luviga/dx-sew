@@ -403,7 +403,14 @@ def base(tmp_path):
     (folder / "growth.yaml").write_bytes(BASE.encode("utf-8"))
     (folder / "local.yaml").write_text(yaml.safe_dump({"runs_root": "made_up/old_runs"}), encoding="utf-8")
     (folder / "pipeline_config.yaml").write_text(yaml.safe_dump({"horizon_days": 1}), encoding="utf-8")
+    (folder / "list.csv").write_text("representative,shape,sector,bldg_id,count\nf1,res_1.parquet,res,11,2\n",
+                                     encoding="utf-8")
     return folder
+
+
+def with_review(text, settings):
+    """The growth text with the baseline review of the setup, as the settings writer adds it."""
+    return strategy.review_text(text, settings["coupling_settings"]["baseline_review"])
 
 
 def made_up_rates_file(path, settings, case=None):
@@ -420,15 +427,16 @@ def made_up_rates_file(path, settings, case=None):
 def test_the_settings_writer_writes_the_rates_of_the_division_and_records_their_rows(base, tmp_path):
     settings = config.load_setup()
     table = made_up_rates_file(tmp_path / "rates.csv", settings)
-    written = strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out", table=table)
+    written = strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out", table=table,
+                                      building_list=base / "list.csv")
     block = settings["growth_rates"]
     text = (written["settings"] / "growth.yaml").read_bytes().decode("utf-8")
     note = (f"Rates of the census division {block['division']}, case {block['case']}, percent a year, "
             f"written by dxsew.runs.strategy from {table.as_posix()} (docs/growth.md).")
-    assert text == strategy.growth_text(BASE, block["case"], RATES, note)
+    assert text == with_review(strategy.growth_text(BASE, block["case"], RATES, note), settings)
     new, old = yaml.safe_load(text), yaml.safe_load(BASE)
     assert new["rates"] == {key: float(value) for key, value in RATES.items()} and new["case"] == block["case"]
-    assert {key: value for key, value in new.items() if key not in ("case", "rates")} == \
+    assert {key: value for key, value in new.items() if key not in ("case", "rates", "baseline_review")} == \
         {key: value for key, value in old.items() if key != "case"}
     record = json.loads(written["record"].read_text(encoding="utf-8"))
     assert record["growth_rates"] == {
@@ -449,12 +457,14 @@ def test_the_settings_writer_writes_nothing_when_the_base_sets_a_rate_or_a_rate_
     table = made_up_rates_file(tmp_path / "rates.csv", settings)
     (base / "growth.yaml").write_text(BASE + "rates:\n  households: 0.79\n", encoding="utf-8")
     with pytest.raises(ValueError, match="already sets rates: households"):
-        strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out", table=table)
+        strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out", table=table,
+                                building_list=base / "list.csv")
     assert not (tmp_path / "out").exists()
     (base / "growth.yaml").write_bytes(BASE.encode("utf-8"))
     other = made_up_rates_file(tmp_path / "other.csv", settings, case="another_case")
     with pytest.raises(KeyError):
-        strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out", table=other)
+        strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out", table=other,
+                                building_list=base / "list.csv")
     assert not (tmp_path / "out").exists()
 
 
@@ -464,12 +474,13 @@ def test_the_option_writes_the_rates_of_a_sensitivity_region_and_records_it(base
     block = settings["growth_rates"]
     table = made_up_rates_file(tmp_path / "rates.csv", settings)
     written = strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out", table=table,
-                                      division="elsewhere")
+                                      division="elsewhere", building_list=base / "list.csv")
     text = (written["settings"] / "growth.yaml").read_bytes().decode("utf-8")
     note = (f"Rates of the region elsewhere, a sensitivity to the census division {block['division']}, "
             f"case {block['case']}, percent a year, written by dxsew.runs.strategy from {table.as_posix()} "
             "(docs/growth.md).")
-    assert text == strategy.growth_text(BASE, block["case"], {quantity: "9.99" for quantity in RATES}, note)
+    assert text == with_review(strategy.growth_text(BASE, block["case"], {quantity: "9.99" for quantity in RATES},
+                                                    note), settings)
     assert f"# {note}\nrates:\n" in text
     assert yaml.safe_load(text)["rates"] == {quantity: 9.99 for quantity in RATES}
     record = json.loads(written["record"].read_text(encoding="utf-8"))
@@ -486,11 +497,12 @@ def test_a_region_the_setup_does_not_list_stops_the_command_and_writes_nothing(b
     table = made_up_rates_file(tmp_path / "rates.csv", settings)
     with pytest.raises(ValueError, match="growth division 'elsewhere' is neither"):
         strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out", table=table,
-                                division="elsewhere")
+                                division="elsewhere", building_list=base / "list.csv")
     assert not (tmp_path / "out").exists()
     with pytest.raises(SystemExit) as stopped:
         strategy.main(["--strategy", "reinforce", "--base-settings", str(base), "--runs-root", str(tmp_path / "runs"),
-                       "--out", str(tmp_path / "out"), "--growth-division", "elsewhere"])
+                       "--out", str(tmp_path / "out"), "--growth-division", "elsewhere",
+                       "--building-list", str(base / "list.csv")])
     assert stopped.value.code == 2
     message = capsys.readouterr().err
     assert "growth division 'elsewhere' is neither" in message and "nothing is written" in message
@@ -500,10 +512,12 @@ def test_a_region_the_setup_does_not_list_stops_the_command_and_writes_nothing(b
 def test_without_the_option_the_files_hold_the_bytes_written_before(base, tmp_path):
     settings = config.load_setup()
     block = settings["growth_rates"]
+    review = settings["coupling_settings"]["baseline_review"]
     table = made_up_rates_file(tmp_path / "rates.csv", settings)
-    plain = strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "plain", table=table)
+    plain = strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "plain", table=table,
+                                    building_list=base / "list.csv")
     named = strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "named", table=table,
-                                    division=block["division"])
+                                    division=block["division"], building_list=base / "list.csv")
     before = f"""# Planning year of the run.
 growth_years: 20   # twenty years
 
@@ -518,6 +532,11 @@ rates:
   use_per_household: -0.30
   floorspace: 2.00
   use_per_ft2: 0.00
+
+# {strategy.REVIEW_NOTE}
+baseline_review:
+  mode: {review['mode']}
+  voltage_band: {review['voltage_band']}
 """.encode("utf-8")
     assert (plain["settings"] / "growth.yaml").read_bytes() == before
     assert (named["settings"] / "growth.yaml").read_bytes() == before
