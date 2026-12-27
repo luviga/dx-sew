@@ -338,12 +338,14 @@ The yearly growth rates of a pass by census division (decision K110), commands `
 
 ### `coupling_settings`
 
-The settings of the coupling that every pass takes, the same under every strategy (decisions K105, K111 and K112), command `dxsew.runs.strategy`, method note [strategies.md](strategies.md).
+The settings of the coupling that every pass takes, the same under every strategy (decisions K105, K110, K111 and K112), command `dxsew.runs.strategy`, method note [strategies.md](strategies.md).
 
 | Key | Meaning |
 |---|---|
 | `matching_basis` | What phase 3 of the coupling compares when it matches a load shape to buildings; written into `pipeline_config.yaml` of a pass |
 | `building_assignment` | `mode`, who chooses the building of each customer, and `file`, the name the building list given with `--building-list` takes in the settings folder; written into `pipeline_config.yaml` of a pass |
+| `der_sizing` | `service_transformer_cap`, whether the solar and battery of a customer are capped at its service transformer, and `service_transformer_cap_share`, the share of the transformer's kVA the two inverters may reach together; merged into `der_sizing` of `pipeline_config.yaml` of a pass, beside `storage_view` of the strategy. Sentence `der_sizing_assumption`: the share, its source and the stricter public value |
+| `protection_devices` | What the fuses, reclosers and relays of a circuit do in the solves of phase 7; written into `pipeline_config.yaml` of a pass. Sentence `protection_devices_assumption`: the devices stay closed in every solve |
 | `baseline_review` | `mode` and `voltage_band` of the coupling's baseline review, the repair of a circuit before any adoption; written into `growth.yaml` of a pass. Sentence `baseline_review_assumption`: the repair answers every customer below the low limit of Range A |
 
 ### `passes`

@@ -71,4 +71,4 @@ Per mix: the circuit runs, the items, the line items and their kilometres, and t
 
 ## Checks across passes
 
-Two passes under different strategies hold the same devices: per representative, season and mix the circuits tables agree in `n_loads`, `n_evs`, `n_pv`, `n_storage`, `n_loads_new` and in the buildings with a heat pump (the sum of `buildings_<group>` over `adoption.heat_pump_groups`). They differ in the heating group of those buildings, in the cars per charging group and in what network growth built.
+Two passes under different strategies hold the same devices: per representative, season and mix the circuits tables agree in `n_loads`, `n_evs`, `n_pv`, `n_storage`, `n_loads_new` and in the buildings with a heat pump (the sum of `buildings_<group>` over `adoption.heat_pump_groups`). Those buildings are in the same heating group under every strategy, the group with electric backup (decision K103). The passes differ in the cars per charging group and in what network growth built.
