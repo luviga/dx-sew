@@ -17,7 +17,12 @@ LOCAL = {"smart_ds_base": "X:/circuits", "runs_root": "X:/old_runs", "eulp_metad
 MATCHING = "annual_energy"
 ASSIGNMENT = {"mode": "given", "file": "buildings.csv"}
 REVIEW = {"mode": "as_needed", "voltage_band": "range_a"}
-PASS_PIPELINE = {"matching_basis": MATCHING, "building_assignment": ASSIGNMENT}
+DER = {"service_transformer_cap": True, "service_transformer_cap_share": 0.65}
+PROTECTION = "hold"
+PASS_PIPELINE = {"matching_basis": MATCHING, "building_assignment": ASSIGNMENT, "protection_devices": PROTECTION}
+PASS_SETTINGS = {"matching_basis": MATCHING, "building_assignment": ASSIGNMENT, "der_sizing": DER,
+                 "protection_devices": PROTECTION, "baseline_review": REVIEW}
+STORAGE_VIEWS = {"reinforce": "building", "flex_expected": "building", "flex_limit": "feeder"}
 # A made-up building list: three rows, seven customers.
 LIST = """representative,shape,sector,bldg_id,count
 f1,res_1.parquet,res,11,2
@@ -97,11 +102,16 @@ def test_mixes_hold_the_levels_of_the_example_mixes(settings):
     assert [table[mix]["ev_perc"] for mix in table] == [0.10, 0.20, 0.30]
 
 
-def test_flex_at_its_limit_moves_heat_pumps_to_fuel_backup_and_manages_every_car(settings):
-    table = strategy.mixes(settings, "flex_limit")
-    assert table["stress"]["shares"] == {"baseline": 0.2, "dm": 0.8, "un": 0.0}
+def test_flex_at_its_limit_keeps_heat_pumps_on_electric_backup_and_manages_every_car(settings):
+    table, reference = strategy.mixes(settings, "flex_limit"), strategy.mixes(settings, "reinforce")
+    assert table["stress"]["shares"] == {"baseline": 0.2, "dm": 0.0, "un": 0.8}
+    assert all(table[mix]["shares"] == reference[mix]["shares"] for mix in table)
+    assert all(entry["shares"]["dm"] == 0.0 for entry in table.values())
+    assert {case["heat_pump_group"] for case in settings["strategies"]["cases"].values()} == {"un"}
     assert all(entry["ev_split"] == {"controlled": 1.0, "uncontrolled": 0.0} for entry in table.values())
-    assert strategy.mixes(settings, "flex_expected") == strategy.mixes(settings, "reinforce")
+    assert strategy.mixes(settings, "flex_expected") == reference
+    sentence = settings["strategies"]["cases"]["flex_limit"]["strategy_assumption"]
+    assert "Every building with a heat pump uses electric backup, as under Reinforce" in sentence
 
 
 def test_pipeline_settings_add_the_two_keys_of_the_strategy(settings):
@@ -140,8 +150,8 @@ def test_write_strategy_writes_a_complete_folder_that_differs_from_the_base_as_s
     local = yaml.safe_load((folder / "local.yaml").read_text(encoding="utf-8"))
     assert local == {**LOCAL, "runs_root": runs_root.as_posix()}
     pipeline = yaml.safe_load((folder / "pipeline_config.yaml").read_text(encoding="utf-8"))
-    assert pipeline == {**PIPELINE, "ev_control": "valley_fill_feeder", "der_sizing": {"storage_view": "feeder"},
-                        **PASS_PIPELINE}
+    assert pipeline == {**PIPELINE, "ev_control": "valley_fill_feeder",
+                        "der_sizing": {"storage_view": "feeder", **DER}, **PASS_PIPELINE}
     defaults = yaml.safe_load((folder / "defaults.yaml").read_text(encoding="utf-8"))
     assert defaults == {"mixes_file": written["mixes"].resolve().as_posix()}
     assert written["mixes"].parent == out and written["mixes"].suffix == ".yaml"
@@ -151,13 +161,17 @@ def test_write_strategy_writes_a_complete_folder_that_differs_from_the_base_as_s
         "adoption.levels_assumption": settings["adoption"]["levels_assumption"],
         "strategies.cases.flex_limit.strategy_assumption":
             settings["strategies"]["cases"]["flex_limit"]["strategy_assumption"],
+        "coupling_settings.der_sizing_assumption": settings["coupling_settings"]["der_sizing_assumption"],
+        "coupling_settings.protection_devices_assumption":
+            settings["coupling_settings"]["protection_devices_assumption"],
         "coupling_settings.baseline_review_assumption": settings["coupling_settings"]["baseline_review_assumption"],
     }
     assert record["assumptions"] == strategy.sentences(settings, "flex_limit")
     assert record["growth_rates"] == strategy.growth_settings(settings)
     assert record["growth_rates"]["division"] == rates["division"]
     assert record["growth_rates"]["table_file"] == rates["table_file"]
-    assert record["storage_view"] == "feeder" and record["heat_pump_group"] == "dm"
+    assert record["storage_view"] == "feeder" and record["heat_pump_group"] == "un"
+    assert record["ev_controlled_share"] == 1.0 and record["ev_control"] == "valley_fill_feeder"
 
 
 def test_write_strategy_overwrites_nothing_and_needs_every_base_file(settings, base, building_list, tmp_path):
@@ -201,27 +215,32 @@ def test_main_writes_the_three_paths(base, building_list, tmp_path, capsys):
 
 # The coupling settings of a pass and its building list.
 
-def test_the_setup_holds_the_three_coupling_settings_of_a_pass(settings):
+def test_the_setup_holds_the_five_coupling_settings_of_a_pass(settings):
     block = settings["coupling_settings"]
-    assert {key: value for key, value in block.items() if not key.endswith("_assumption")} == {
-        "matching_basis": MATCHING, "building_assignment": ASSIGNMENT, "baseline_review": REVIEW}
+    assert {key: value for key, value in block.items() if not key.endswith("_assumption")} == PASS_SETTINGS
     assert block["baseline_review_assumption"].startswith("ASSUMPTION: the repair of a circuit before any adoption")
-    assert strategy.coupling_settings(settings) == {
-        "matching_basis": MATCHING, "building_assignment": ASSIGNMENT, "baseline_review": REVIEW}
+    assert block["der_sizing_assumption"].startswith(
+        "ASSUMPTION: the solar and battery inverters of one customer add up to at most 0.65 of the kVA")
+    assert block["protection_devices_assumption"].startswith(
+        "ASSUMPTION: fuses, reclosers and relays stay closed in every solve")
+    assert strategy.coupling_settings(settings) == PASS_SETTINGS
     assert strategy.list_name(strategy.coupling_settings(settings)) == "buildings.csv"
     assert list(config.SETUP_KEYS).index("coupling_settings") == list(config.SETUP_KEYS).index("growth_rates") + 1
+    assert config.SETUP_KEYS["coupling_settings"] == set(PASS_SETTINGS)
 
 
-def test_the_three_coupling_settings_are_written_and_every_other_key_and_comment_stays(settings, base, building_list,
-                                                                                    tmp_path):
+def test_the_coupling_settings_are_written_and_every_other_key_and_comment_stays(settings, base, building_list,
+                                                                              tmp_path):
     (base / "growth.yaml").write_bytes(GROWTH.encode("utf-8"))
     written = strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", tmp_path / "out",
                                       building_list=building_list)
     folder = written["settings"]
     pipeline = yaml.safe_load((folder / "pipeline_config.yaml").read_text(encoding="utf-8"))
-    assert pipeline == {**PIPELINE, "ev_control": "uncontrolled", "der_sizing": {"storage_view": "building"},
+    assert pipeline == {**PIPELINE, "ev_control": "uncontrolled", "der_sizing": {"storage_view": "building", **DER},
                         **PASS_PIPELINE}
-    assert list(pipeline) == [*PIPELINE, "ev_control", "der_sizing", "matching_basis", "building_assignment"]
+    assert list(pipeline) == [*PIPELINE, "ev_control", "der_sizing", "matching_basis", "building_assignment",
+                              "protection_devices"]
+    assert list(pipeline["der_sizing"]) == ["storage_view", *DER]
     growth = (folder / "growth.yaml").read_bytes().decode("utf-8")
     new, old = yaml.safe_load(growth), yaml.safe_load(GROWTH)
     assert new["baseline_review"] == {"max_rounds": 7, **REVIEW}
@@ -239,8 +258,33 @@ named_loads: []
 """ in growth
     assert "coupling_settings" in strategy.REVIEW_NOTE
     record = json.loads(written["record"].read_text(encoding="utf-8"))
-    assert record["coupling_settings"] == {
-        "matching_basis": MATCHING, "building_assignment": ASSIGNMENT, "baseline_review": REVIEW}
+    assert record["coupling_settings"] == PASS_SETTINGS
+
+
+@pytest.mark.parametrize("name", list(STORAGE_VIEWS))
+def test_the_cap_and_the_held_devices_are_written_beside_the_storage_view_of_each_strategy(settings, base,
+                                                                                         building_list, tmp_path,
+                                                                                         name):
+    # A base whose der_sizing holds other keys is no conflict: they stay beside the keys of the pass.
+    other = {"storage_view": "transformer", "pv_min_kw": 10.0}
+    (base / "pipeline_config.yaml").write_text(yaml.safe_dump({**PIPELINE, "der_sizing": other}), encoding="utf-8")
+    written = strategy.write_strategy(settings, name, base, tmp_path / "runs", tmp_path / "out",
+                                      building_list=building_list)
+    pipeline = yaml.safe_load((written["settings"] / "pipeline_config.yaml").read_text(encoding="utf-8"))
+    assert pipeline["der_sizing"] == {"storage_view": STORAGE_VIEWS[name], "pv_min_kw": 10.0, **DER}
+    assert pipeline["protection_devices"] == PROTECTION
+    assert {key: value for key, value in pipeline.items() if key not in ("der_sizing", "ev_control")} == {
+        **PIPELINE, **PASS_PIPELINE}
+    record = json.loads(written["record"].read_text(encoding="utf-8"))
+    assert record["storage_view"] == STORAGE_VIEWS[name]
+    assert record["coupling_settings"]["der_sizing"] == DER
+    assert record["coupling_settings"]["protection_devices"] == PROTECTION
+    for key in ("der_sizing_assumption", "protection_devices_assumption"):
+        assert record["assumptions"][f"coupling_settings.{key}"] == settings["coupling_settings"][key]
+    block = settings["coupling_settings"]
+    assert strategy.pipeline_settings(PIPELINE, settings["strategies"]["cases"][name], block)["der_sizing"] == {
+        "storage_view": STORAGE_VIEWS[name], **DER}
+    assert "der_sizing" not in PIPELINE and block["der_sizing"] == DER
 
 
 def test_the_review_is_set_in_the_text_where_it_stands_or_at_the_end():
@@ -272,6 +316,13 @@ def test_a_base_that_sets_a_coupling_setting_otherwise_stops_and_nothing_is_writ
                "pipeline_config.yaml already sets building_assignment.mode to another value"),
               ("pipeline_config.yaml", yaml.safe_dump({**PIPELINE, "building_assignment": {"file": "other.csv"}}),
                "pipeline_config.yaml already sets building_assignment.file to another value"),
+              ("pipeline_config.yaml",
+               yaml.safe_dump({**PIPELINE, "der_sizing": {"storage_view": "building", "service_transformer_cap": False}}),
+               "pipeline_config.yaml already sets der_sizing.service_transformer_cap to another value"),
+              ("pipeline_config.yaml", yaml.safe_dump({**PIPELINE, "der_sizing": {"service_transformer_cap_share": 0.5}}),
+               "pipeline_config.yaml already sets der_sizing.service_transformer_cap_share to another value"),
+              ("pipeline_config.yaml", yaml.safe_dump({**PIPELINE, "protection_devices": "operate"}),
+               "pipeline_config.yaml already sets protection_devices to another value"),
               ("growth.yaml", "growth_years: 20\nbaseline_review:\n  voltage_band: range_b\n",
                "growth.yaml already sets baseline_review.voltage_band to another value")]
     for name, text, message in others:
@@ -286,12 +337,13 @@ def test_a_base_that_sets_a_coupling_setting_otherwise_stops_and_nothing_is_writ
         (base / "pipeline_config.yaml").write_bytes(pipeline)
         (base / "growth.yaml").write_bytes(growth)
     # A base that already holds the values of the setup is written as it is.
-    (base / "pipeline_config.yaml").write_text(yaml.safe_dump({**PIPELINE, **PASS_PIPELINE}), encoding="utf-8")
+    (base / "pipeline_config.yaml").write_text(yaml.safe_dump({**PIPELINE, **PASS_PIPELINE, "der_sizing": DER}),
+                                               encoding="utf-8")
     (base / "growth.yaml").write_bytes(b"growth_years: 20\nbaseline_review:\n  mode: as_needed\n")
     written = strategy.write_strategy(settings, "reinforce", base, tmp_path / "runs", out, building_list=building_list)
     assert yaml.safe_load((written["settings"] / "growth.yaml").read_text(encoding="utf-8"))["baseline_review"] == REVIEW
     assert yaml.safe_load((written["settings"] / "pipeline_config.yaml").read_text(encoding="utf-8")) == {
-        **PIPELINE, **PASS_PIPELINE, "ev_control": "uncontrolled", "der_sizing": {"storage_view": "building"}}
+        **PIPELINE, **PASS_PIPELINE, "ev_control": "uncontrolled", "der_sizing": {"storage_view": "building", **DER}}
 
 
 def test_the_building_list_is_copied_and_recorded(settings, base, building_list, tmp_path):
@@ -341,8 +393,29 @@ def test_a_setup_without_the_coupling_settings_stops_with_a_clear_message(settin
     del without_file["coupling_settings"]["building_assignment"]["file"]
     with pytest.raises(KeyError, match="the setup lacks coupling_settings: matching_basis;"):
         strategy.write_strategy(without_one, "reinforce", base, tmp_path / "runs", out, building_list=building_list)
-    with pytest.raises(KeyError, match="coupling_settings: matching_basis, building_assignment, baseline_review;"):
+    with pytest.raises(KeyError, match="coupling_settings: matching_basis, building_assignment, der_sizing, "
+                                       "protection_devices, baseline_review;"):
         strategy.write_strategy(without_all, "reinforce", base, tmp_path / "runs", out, building_list=building_list)
+    for key in ("der_sizing", "protection_devices"):
+        without_key, empty_key = copy.deepcopy(settings), copy.deepcopy(settings)
+        del without_key["coupling_settings"][key]
+        empty_key["coupling_settings"][key] = None
+        for lacking in (without_key, empty_key):
+            with pytest.raises(KeyError, match=f"the setup lacks coupling_settings: {key};"):
+                strategy.write_strategy(lacking, "reinforce", base, tmp_path / "runs", out,
+                                        building_list=building_list)
+            assert not out.exists()
+        monkeypatch.setattr(strategy, "load_sample_settings", lambda lacking=without_key: lacking)
+        with pytest.raises(SystemExit) as stopped:
+            strategy.main(["--strategy", "flex_limit", "--base-settings", str(base), "--runs-root",
+                           str(tmp_path / "runs"), "--out", str(out), "--building-list", str(building_list)])
+        message = capsys.readouterr().err
+        assert stopped.value.code == 2 and f"the setup lacks coupling_settings: {key};" in message
+        assert "nothing is written" in message and not out.exists()
+    not_a_mapping = copy.deepcopy(settings)
+    not_a_mapping["coupling_settings"]["der_sizing"] = True
+    with pytest.raises(KeyError, match="the setup lacks coupling_settings: der_sizing;"):
+        strategy.coupling_settings(not_a_mapping)
     with pytest.raises(ValueError, match="building_assignment.file must be a file name"):
         strategy.write_strategy(without_file, "reinforce", base, tmp_path / "runs", out, building_list=building_list)
     monkeypatch.setattr(strategy, "load_sample_settings", lambda: without_one)

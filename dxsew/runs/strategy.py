@@ -34,9 +34,12 @@ The command writes, and never overwrites:
   other region stops the command before anything is written.
   ``local.yaml`` holds the base keys with ``runs_root`` set to the folder given.
   ``pipeline_config.yaml`` holds the base keys with ``ev_control`` and
-  ``der_sizing.storage_view`` of the strategy and ``matching_basis`` and
-  ``building_assignment`` of ``coupling_settings``; a base that sets one of the two
-  to another value stops the command. ``defaults.yaml`` holds ``mixes_file``,
+  ``der_sizing.storage_view`` of the strategy and ``matching_basis``,
+  ``building_assignment``, ``der_sizing`` and ``protection_devices`` of
+  ``coupling_settings``; the keys of ``der_sizing`` are merged, so
+  ``storage_view`` and every other key of the base stay beside them. A base that
+  sets one of these keys of ``coupling_settings`` to another value stops the
+  command. ``defaults.yaml`` holds ``mixes_file``,
   the absolute path of the mixes file. The building list given with
   ``--building-list`` is copied into the folder under the name of
   ``coupling_settings.building_assignment.file`` after a check of its header, the
@@ -82,10 +85,14 @@ SHARE_KEY = "heat_pump_share"
 STRATEGY_KEYS = ("heat_pump_group", "ev_controlled_share", "ev_control", "storage_view")
 ONE = Decimal(1)
 # The settings of the coupling that every pass takes (setup block coupling_settings):
-# the two keys of pipeline_config.yaml and the key of growth.yaml.
+# the four keys of pipeline_config.yaml and the key of growth.yaml.
 SETTINGS_BLOCK = "coupling_settings"
 MATCHING_KEY, BUILDING_KEY, REVIEW_KEY = "matching_basis", "building_assignment", "baseline_review"
-PIPELINE_KEYS = (MATCHING_KEY, BUILDING_KEY)
+DER_KEY, PROTECTION_KEY = "der_sizing", "protection_devices"
+VIEW_KEY = "storage_view"
+PIPELINE_KEYS = (MATCHING_KEY, BUILDING_KEY, DER_KEY, PROTECTION_KEY)
+# The keys of the block that hold a mapping.
+MAPPING_KEYS = (BUILDING_KEY, DER_KEY, REVIEW_KEY)
 LIST_FILE_KEY = "file"
 # Columns of a building list, as building_list.py of the coupling reads them.
 LIST_COLUMNS = ("representative", "shape", "sector", "bldg_id", "count")
@@ -138,17 +145,17 @@ def mixes(settings: dict, name: str) -> dict:
 
 
 def coupling_settings(settings: dict) -> dict:
-    """The three coupling settings of a pass, from the setup block ``coupling_settings``.
+    """The five coupling settings of a pass, from the setup block ``coupling_settings``.
 
-    A setup without the block, without one of its three keys, or with a key of the building
-    assignment or of the review that is not a mapping stops with a KeyError that names what
+    A setup without the block, without one of its five keys, or with a building assignment,
+    a ``der_sizing`` or a review that is not a mapping stops with a KeyError that names what
     is missing.
     """
     block = settings.get(SETTINGS_BLOCK)
     block = block if isinstance(block, dict) else {}
-    missing = [key for key in (*PIPELINE_KEYS, REVIEW_KEY) if block.get(key) is None]
-    missing += [key for key in (BUILDING_KEY, REVIEW_KEY)
-                if key not in missing and not (isinstance(block[key], dict) and block[key])]
+    keys = (*PIPELINE_KEYS, REVIEW_KEY)
+    missing = [key for key in keys if block.get(key) is None
+               or (key in MAPPING_KEYS and not (isinstance(block[key], dict) and block[key]))]
     if missing:
         raise KeyError(f"the setup lacks {SETTINGS_BLOCK}: {', '.join(missing)}; dxsew.runs.strategy writes these "
                        "settings of the coupling into every settings folder (docs/strategies.md); "
@@ -175,13 +182,16 @@ def pipeline_settings(base: dict, strategy: dict, coupling: dict | None = None) 
     """``pipeline_config.yaml`` of a strategy: the base keys, the two keys of the strategy and those of a pass.
 
     ``coupling`` holds the coupling settings of a pass (``coupling_settings``); its
-    ``matching_basis`` and ``building_assignment`` are written beside the keys of the strategy.
-    A base that sets one of the two to another value stops with a ValueError. Without
-    ``coupling`` only the keys of the strategy are set.
+    ``matching_basis``, ``building_assignment``, ``der_sizing`` and ``protection_devices`` are
+    written beside the keys of the strategy. The keys of ``der_sizing`` are merged: the
+    ``storage_view`` of the strategy and every other key of the base stay beside those of the
+    pass. A base that sets one of the keys of the pass to another value stops with a
+    ValueError; a base whose ``der_sizing`` holds other keys does not. Without ``coupling``
+    only the keys of the strategy are set.
     """
     pipeline = copy.deepcopy(base)
     pipeline["ev_control"] = strategy["ev_control"]
-    pipeline.setdefault("der_sizing", {})["storage_view"] = strategy["storage_view"]
+    pipeline.setdefault(DER_KEY, {})[VIEW_KEY] = strategy[VIEW_KEY]
     if coupling is None:
         return pipeline
     other = [path for key in PIPELINE_KEYS for path in set_elsewhere(base.get(key), coupling[key], key)]
@@ -190,6 +200,8 @@ def pipeline_settings(base: dict, strategy: dict, coupling: dict | None = None) 
                          f"setup block {SETTINGS_BLOCK}; nothing is overwritten")
     pipeline[MATCHING_KEY] = coupling[MATCHING_KEY]
     pipeline[BUILDING_KEY] = {**(base.get(BUILDING_KEY) or {}), **coupling[BUILDING_KEY]}
+    pipeline[DER_KEY] = {**pipeline[DER_KEY], **coupling[DER_KEY], VIEW_KEY: strategy[VIEW_KEY]}
+    pipeline[PROTECTION_KEY] = coupling[PROTECTION_KEY]
     return pipeline
 
 

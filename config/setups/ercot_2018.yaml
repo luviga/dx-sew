@@ -965,11 +965,12 @@ strategies:
       storage_view: "building"
       strategy_assumption: "ASSUMPTION: under Flex at expected take-up 20 % of the cars charge under a managed plan that fills the valleys of the feeder's load, and every other device runs as under Reinforce. 20 % is the enrolment of the worked example of Matsuda-Dunn et al. (2026), about USD 112 per vehicle per year for direct load control of light-duty vehicles in 2025; their data file prices every enrolment from 1 % to 61 % of eligible vehicles."
     flex_limit:
-      heat_pump_group: "dm"
+      # Electric backup, as under the other two strategies (decision K103).
+      heat_pump_group: "un"
       ev_controlled_share: 1.00
       ev_control: "valley_fill_feeder"
       storage_view: "feeder"
-      strategy_assumption: "ASSUMPTION: under Flex at its limit every car charges under a managed plan, every building with a heat pump keeps its fuel backup, and every battery follows a daily schedule computed on the feeder's load. It is the technical upper bound of what managing these devices avoids."
+      strategy_assumption: "ASSUMPTION: under Flex at its limit every car charges under a managed plan and every battery follows a daily schedule computed on the feeder's load. Every building with a heat pump uses electric backup, as under Reinforce, so the strategies differ only in how cars and batteries run. It is the technical upper bound of what managing these cars and batteries avoids."
 
 growth_rates:
   # Yearly growth rates of a pass, by census division (decision K110, item
@@ -1114,10 +1115,12 @@ growth_rates:
 
 coupling_settings:
   # Settings of the coupling that every pass takes, the same under every
-  # strategy (decisions K105, K111 and K112). Method note: docs/strategies.md.
-  # dxsew.runs.strategy writes the first two into the pipeline_config.yaml of
-  # a settings folder and the third into its growth.yaml, and stops when the
-  # base settings folder sets one of them to another value.
+  # strategy (decisions K105, K110, K111 and K112). Method note:
+  # docs/strategies.md. dxsew.runs.strategy writes matching_basis,
+  # building_assignment, der_sizing and protection_devices into the
+  # pipeline_config.yaml of a settings folder and baseline_review into its
+  # growth.yaml, and stops when the base settings folder sets one of them to
+  # another value.
   # What phase 3 of the coupling compares when it matches a load shape to
   # buildings (decision K105): the yearly energy of the load shape against the
   # yearly electricity of the building, in place of the coupling's default,
@@ -1134,6 +1137,31 @@ coupling_settings:
   # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/pipeline_config.yaml#L30-L46
   # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/README.md#L198-L259
   building_assignment: {mode: "given", file: "buildings.csv"}
+  # The cap of the solar and battery of a customer at its service transformer
+  # (decision K110): on, with the share of the transformer's kVA that the two
+  # inverters of the customer may reach together. dxsew.runs.strategy merges
+  # the two keys into der_sizing of pipeline_config.yaml, beside storage_view
+  # of the strategy. The two keys (README, "PV and storage"):
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/pipeline_config.yaml#L313-L342
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/README.md#L441-L444
+  der_sizing: {service_transformer_cap: true, service_transformer_cap_share: 0.65}
+  # The two public documents of the sentence, at the addresses the coupling's
+  # pipeline_config.yaml gives for them. Oregon Public Utility Commission,
+  # docket UM 2111, workshop of 14 September 2022, Attachment B, the shared
+  # transformer screen "20 kW or 65% of the transformer Nameplate Rating":
+  # https://edocs.puc.state.or.us/efdocs/HAH/um2111hah123933.pdf
+  # California Public Utilities Commission, Rule 21 screens, "no more than
+  # 50% of the service transformer rating":
+  # https://docs.cpuc.ca.gov/published/COMMENT_DECISION/3569-13.htm
+  der_sizing_assumption: "ASSUMPTION: the solar and battery inverters of one customer add up to at most 0.65 of the kVA of the service transformer that feeds it, in every pass, season and strategy, and a larger set is scaled down to that limit. 0.65 is the shared transformer screen in Oregon Public Utility Commission docket UM 2111, which sends a larger project to a further review; here it serves as a sizing rule. California's Rule 21 screen uses 0.5, which gives smaller systems."
+  # What the fuses, reclosers and relays of a circuit do in the solves of
+  # phase 7 (decision K110): hold, which disables them before every solve, in
+  # place of the coupling's default, operate. The key and its two values
+  # (README, "Solve checks and protection devices"):
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/pipeline_config.yaml#L487-L504
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/README.md#L491-L496
+  protection_devices: "hold"
+  protection_devices_assumption: "ASSUMPTION: fuses, reclosers and relays stay closed in every solve, in every pass, season and strategy, so every load is supplied and an overload shows as a line or a transformer over its rating. The study sizes the intact network; it shows no fault clearing and no protection coordination."
   # The repair of a circuit before any adoption (decision K112): the
   # coupling's baseline review, on, with the voltage band the review tests
   # customers against. The keys (README, "Baseline review") and the two bands
