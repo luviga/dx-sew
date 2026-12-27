@@ -1112,6 +1112,38 @@ growth_rates:
     floorspace_assumption: "ASSUMPTION: the commercial floorspace of a census division is the nation's total commercial floorspace times the division's share of the nation's nonfarm employment in the same year and case. AEO2026 publishes floorspace for the nation only; nonfarm employment and population are the series it publishes by division, and employment is taken because commercial buildings house jobs. The floorspace per job of every division then changes at the nation's pace; with population in place of employment, a division that gains jobs faster than people gets less floorspace."
     use_per_ft2_assumption: "ASSUMPTION: the commercial gross end-use electricity without data center servers of a census division is the nation's (gross end-use electricity less data center servers) times the division's share of the nation's purchased electricity for commercial use in the same year and case, and its use per square foot divides it by the division's floorspace. AEO2026 publishes gross end-use electricity and data center servers for the nation only, and the purchased electricity of a division holds that of its own data centers. A division that gains data centers faster than the nation therefore gets a higher use per square foot than its other buildings have, and a division that gains them more slowly a lower one."
 
+coupling_settings:
+  # Settings of the coupling that every pass takes, the same under every
+  # strategy (decisions K105, K111 and K112). Method note: docs/strategies.md.
+  # dxsew.runs.strategy writes the first two into the pipeline_config.yaml of
+  # a settings folder and the third into its growth.yaml, and stops when the
+  # base settings folder sets one of them to another value.
+  # What phase 3 of the coupling compares when it matches a load shape to
+  # buildings (decision K105): the yearly energy of the load shape against the
+  # yearly electricity of the building, in place of the coupling's default,
+  # the monthly peaks. The key and its two values:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/pipeline_config.yaml#L14-L28
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/README.md#L41-L46
+  matching_basis: "annual_energy"
+  # Who chooses the building of each customer (decision K111): the caller,
+  # with a list of buildings per feeder and load shape that phase 4 checks and
+  # takes in place of its own draw. file is the name the list takes in the
+  # settings folder, beside pipeline_config.yaml; the list itself is given to
+  # dxsew.runs.strategy with --building-list. The key, the list and its
+  # checks (README, "A building list given by the caller"):
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/pipeline_config.yaml#L30-L46
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/README.md#L198-L259
+  building_assignment: {mode: "given", file: "buildings.csv"}
+  # The repair of a circuit before any adoption (decision K112): the
+  # coupling's baseline review, on, with the voltage band the review tests
+  # customers against. The keys (README, "Baseline review") and the two bands
+  # with their sources:
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/configs/growth.yaml#L396-L421
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/README.md#L800-L858
+  # https://github.com/DeltaE/dss-eulp-coupling/blob/8fae64ddafb1dd08492fbeb159d1584dfe4a7ac6/configs/growth.yaml#L190-L198
+  baseline_review: {mode: "as_needed", voltage_band: "range_a"}
+  baseline_review_assumption: "ASSUMPTION: the repair of a circuit before any adoption answers every customer below 0.95 per unit of nominal voltage at any 15-minute step of the day solved, the low limit of Range A of ANSI C84.1 for service voltage (114 V on a 120 V base), in every pass, season and strategy. Range A is the band a utility plans its system to hold in normal operation; Range B, down to 110 V or 0.9167 per unit, is the wider band and the default of dss-eulp-coupling, which cites USDA Rural Utilities Service Bulletin 1724D-113 for both bands. A repair to Range A builds more items or larger ones than a repair to Range B, so the one-time repair costs more and every mix starts from a circuit whose customers are inside Range A where the steps of the review can bring them there."
+
 passes:
   # Tables of a pass (dxsew.runs.collect; decision K91). Method note:
   # docs/passes.md. The files below are those the coupling writes in a

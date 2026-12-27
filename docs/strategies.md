@@ -4,7 +4,7 @@ dx-sew compares strategies in cost (decisions K89 and K91). A strategy is one wa
 
 ```
 uv run python -m dxsew.runs.strategy --strategy <name> --base-settings <folder> \
-    --runs-root <absolute folder> --out <folder>
+    --runs-root <absolute folder> --out <folder> --building-list <csv>
 ```
 
 ## Adoption levels
@@ -40,6 +40,10 @@ Each entry carries its sentence in `strategy_assumption`. The coupling keeps at 
 
 Network growth runs in every pass with the steps and limits of the base settings folder. A strategy changes the load the network sees, not the rules by which it grows.
 
+## Coupling settings of a pass
+
+The setup block `coupling_settings` holds three settings of the coupling that every pass takes, the same under every strategy (decisions K105, K111 and K112). `matching_basis: annual_energy` makes phase 3 match a load shape to buildings by yearly energy. `building_assignment` with `mode: given` makes phase 4 take the buildings of each customer from the caller's list in place of its own draw. `baseline_review` with `mode: as_needed` and `voltage_band: range_a` repairs each circuit once before any adoption (sentence `baseline_review_assumption`). The command writes the first two into `pipeline_config.yaml` and the third into `growth.yaml`. It copies the list given with `--building-list` into the settings folder under the name of `building_assignment.file`, after checking that its header is `representative,shape,sector,bldg_id,count`; the coupling makes every other check of the list. A base folder that already sets one of the three to another value stops the command before anything is written, and so do a list with another header and a setup without the three keys.
+
 ## What the command writes
 
 `--base-settings` names a complete settings folder of the coupling (`local.yaml`, `topology_registry.yaml`, `pipeline_config.yaml`, `given_days.csv`, `growth.yaml`), such as the folder of an earlier pass. The command writes three things under `--out` and never overwrites:
@@ -47,11 +51,12 @@ Network growth runs in every pass with the steps and limits of the base settings
 1. `mixes_<name>.yaml`, one mix per adoption level, in the form of the coupling's mixes file. `shares` gives the strategy's heat pump group the level's share, the group without a heat pump (`adoption.no_heat_pump_group`) the rest and every other group 0. `ev_split` is `{controlled: <share>, uncontrolled: 1 - <share>}`. The other keys are the level's own, and each key of `adoption.seed_keys` takes `adoption.seed`. The rest of a share is computed in decimal digits, so 1 - 0.8 is written as 0.2.
 2. `settings_<name>/`, a settings folder for `run_case.py --settings` (coupling README, "Settings from a caller"):
    - `topology_registry.yaml` and `given_days.csv`: byte copies of the base folder's files;
-   - `growth.yaml`: the base folder's file with `case` set to the case of record and the four keys of `rates` set to the rates of the area's census division ([growth.md](growth.md)); every other key and comment stays, and a base file that already sets a rate stops the command;
+   - `growth.yaml`: the base folder's file with `case` set to the case of record and the four keys of `rates` set to the rates of the area's census division ([growth.md](growth.md)); every other key and comment stays, and a base file that already sets a rate stops the command. The keys of `baseline_review` are set by the same edit;
    - `local.yaml`: the base keys, with `runs_root` set to the absolute folder given;
-   - `pipeline_config.yaml`: the base keys, with `ev_control` and `der_sizing.storage_view` of the strategy;
+   - `pipeline_config.yaml`: the base keys, with `ev_control` and `der_sizing.storage_view` of the strategy and `matching_basis` and `building_assignment` of the pass;
+   - `buildings.csv`: a byte copy of the building list given;
    - `defaults.yaml`: `mixes_file`, the absolute path of the mixes file. The mixes file sits beside the folder, not in it, because the coupling stops on a `.yaml` file it does not know in a settings folder.
-3. `strategy_<name>.json`: the four settings of the strategy, the two sources, the growth rates written with the row of each in the table of rates, the sentences of the adoption levels, of the strategy and of the growth rates word for word, and the paths written.
+3. `strategy_<name>.json`: the four settings of the strategy, the two sources, the growth rates written with the row of each in the table of rates, the coupling settings written, the building list with its SHA-256, its rows and its customers, the sentences of the adoption levels, of the strategy, of the growth rates and of the coupling settings word for word, and the paths written.
 
 The folders of two strategies written from the same base differ only in `runs_root`, in `defaults.yaml` and in the two keys of `pipeline_config.yaml`. Their mixes files are equal in every adoption value and seed and differ only in the split of `shares` between `dm` and `un` and in `ev_split`.
 

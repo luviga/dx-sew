@@ -53,6 +53,10 @@ The coupling's `run_case.py --settings <folder>` merges files named `topology_re
 
 `dxsew.runs.settings` writes such a folder for staged Texas substations (see [texas_sample.md](texas_sample.md), section "Coupling settings"): `local.yaml` with an absolute `runs_root` outside the clone, `topology_registry.yaml`, `pipeline_config.yaml` with the setup's `runs.pipeline_override` (the residential release of decision K22 and `horizon_days`) and `peak_day_rule: given`, and `given_days.csv` with the day of each feeder and season (coupling README, "Peak-day rules"). The case files go beside it. Because `runs_root` is absolute, workspaces go to `<runs_root>/<case_id>/<season>/workspace` and nothing is written into the clone.
 
+For a pass, `dxsew.runs.strategy` adds the coupling settings that every pass takes (setup block `coupling_settings`, [strategies.md](strategies.md)): `matching_basis` and `building_assignment` in `pipeline_config.yaml`, `baseline_review` in `growth.yaml`, and the building list as `buildings.csv` beside them. Under `building_assignment` with `mode: given`, phase 4 of the coupling checks the list and stops the case when a check fails: its format, every building in the matched set of its load shape, the counts of each feeder and load shape equal to its existing customers, and every load shape with a customer listed (coupling README, "A building list given by the caller").
+
 ## Moving the pin
 
 The pin moves only by a recorded decision. Before it moves, a reference substation is run at the old pin and at the new pin with the same settings folder, and the two results are compared. The decision records the old and new commits, the reference substation and the outcome of the comparison. Then `commit` in `config/coupling_pin.yaml` changes in its own commit, and the clone is checked out at the new commit.
+
+The pin is the coupling's tag v1.5.0, by decision K118. Its reference comparison is the 33 Texas cases: at this pin, phases 3 and 4 of each case write tables equal to those of the runs at the tag v1.3.0, from which the building lists were built, and every list passes the coupling's building-list checks.
